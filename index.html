@@ -1536,6 +1536,13 @@
     else if (mode === "badtoken") { pill.textContent = "Sync key not working — tap to fix"; pill.classList.add("err"); }
     else if (mode === "error") { pill.textContent = "Not synced — tap to retry"; pill.classList.add("err"); }
     else { pill.textContent = "Checking sync…"; }
+    updateSyncPillVisibility();
+  }
+  // the pill only shows on the Menu page, or anywhere when something's wrong
+  // (not synced / no key / key rejected) so it can't be missed
+  function updateSyncPillVisibility() {
+    var bad = syncMode === "error" || syncMode === "badtoken" || syncMode === "local";
+    document.getElementById("syncPill").hidden = !(bad || route === "menu");
   }
 
   function findOrCreateGist() {
@@ -2143,6 +2150,7 @@
     document.getElementById("menuPage").hidden = !isMenu;
     document.getElementById("chipsPage").hidden = !isChips;
     document.getElementById("helpPage").hidden = !isHelp;
+    updateSyncPillVisibility();
     document.getElementById("trendPage").hidden = !isTrend;
     document.getElementById("abcPage").hidden = !isAbc;
     document.getElementById("schedulePage").hidden = !isSchedule;
