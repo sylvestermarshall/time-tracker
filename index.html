@@ -201,6 +201,7 @@
   /* ---------- day navigation ---------- */
   .daynav { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; }
   .daynav .date-label { font-weight: 700; font-size: 1rem; flex: 1; }
+  .sb-top-date { font-weight: 700; font-size: 1.05rem; margin: 0 0 0.8rem; }
   .date-label .rel { color: var(--ink-faint); font-weight: 500; font-size: 0.85rem; margin-left: 0.35rem; }
   .daynav input[type="date"] { width: auto; padding: 0.3rem 0.4rem; font-size: 0.8rem; }
 
@@ -3132,6 +3133,7 @@
     var pick = function (pred) { return rows.map(function (r, i) { return pred(r) ? rowHtml(r, i) : ""; }).join(""); };
     var hasLater = rows.some(function (r) { return !r.time && r.text; });
     box.innerHTML =
+      '<div class="date-label sb-top-date">' + dateLabelHtml + "</div>" +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
       // just one "Tap to add a task" row, between the timeline and Later —
       // more blank slots exist behind it, but there's no reason to show them all
@@ -3141,7 +3143,6 @@
       '<div class="sb-extras-label">More</div>' +
       '<div class="daynav">' +
         '<button type="button" class="iconbtn" id="sbDayPrev" aria-label="Previous day"><i data-lucide="chevron-left"></i></button>' +
-        '<span class="date-label">' + dateLabelHtml + "</span>" +
         '<input type="date" id="sbDayPicker" value="' + dayK + '">' +
         '<button type="button" class="iconbtn" id="sbDayNext" aria-label="Next day"><i data-lucide="chevron-right"></i></button>' +
       "</div>" +
