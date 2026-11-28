@@ -201,6 +201,7 @@
   /* ---------- day navigation ---------- */
   .daynav { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; }
   .daynav .date-label { font-weight: 700; font-size: 1rem; flex: 1; }
+  .sb-done-toggle { width: 100%; justify-content: flex-start; margin: 0 0 0.8rem; }
   .sb-top-date { font-weight: 700; font-size: 1.05rem; margin: 0 0 0.8rem; }
   .date-label .rel { color: var(--ink-faint); font-weight: 500; font-size: 0.85rem; margin-left: 0.35rem; }
   .daynav input[type="date"] { width: auto; padding: 0.3rem 0.4rem; font-size: 0.8rem; }
@@ -868,6 +869,8 @@
   // index of the Schedule Beta row currently expanded for editing (tap a row
   // to open it, like a Home timeline entry), or -1 if none is
   var scheduleBetaExpandedIdx = -1;
+  // completed (ticked) tasks are tucked away until asked for; resets each time Home opens
+  var scheduleBetaShowDone = false;
   // "1 min ago" step counter for whichever Schedule Beta row's edit form is
   // open, same cycling behavior as the home log form's agoN
   var scheduleBetaAgoN = 0;
@@ -2135,10 +2138,12 @@
     } else if (h === "day" || h.indexOf("day/") === 0) {
       // old "all entries" page is gone — a day link opens that day in the planner
       route = "schedulebeta";
+      scheduleBetaShowDone = false;
       scheduleBetaViewDate = datedFrom("day");
     } else {
       // Home is the planner (formerly Schedule Beta), always opening on today
       route = "schedulebeta";
+      scheduleBetaShowDone = false;
       scheduleBetaViewDate = todayKey();
     }
     var isHome = route === "schedulebeta" && !h, isGoals = route === "goals", isOverview = route === "overview";
@@ -2501,7 +2506,7 @@
         "Lay out the day as rows: a <b>time</b>, a <b>task</b> and a <b>category</b>. Tap any row to fill it in.",
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
-        "Tick <b>✓</b> when a task is done. That also logs it for real, with the time it actually took.",
+        "Tick <b>✓</b> when a task is done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
         "Drag the grip handle to reorder. Use <b>→</b> to push a task into tomorrow's plan.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
@@ -3130,10 +3135,19 @@
           (scheduleBetaInsertAfter === i ? scheduleBetaInsertFormHtml(i) : "") +
         "</div>";
     };
-    var pick = function (pred) { return rows.map(function (r, i) { return pred(r) ? rowHtml(r, i) : ""; }).join(""); };
+    // ticked-done timed rows are hidden unless the toggle is on — except one
+    // that's open for editing / being inserted after, which must stay visible
+    var isHiddenDone = function (r, i) {
+      return !scheduleBetaShowDone && r.time && r.done === "yes" && scheduleBetaExpandedIdx !== i && scheduleBetaInsertAfter !== i;
+    };
+    var doneCount = rows.filter(function (r) { return r.time && r.done === "yes"; }).length;
+    var pick = function (pred) { return rows.map(function (r, i) { return pred(r) && !isHiddenDone(r, i) ? rowHtml(r, i) : ""; }).join(""); };
     var hasLater = rows.some(function (r) { return !r.time && r.text; });
     box.innerHTML =
       '<div class="date-label sb-top-date">' + dateLabelHtml + "</div>" +
+      (doneCount ? '<button type="button" class="btn btn-ghost sb-done-toggle" id="sbDoneToggle" aria-expanded="' + scheduleBetaShowDone + '">' +
+        '<i data-lucide="' + (scheduleBetaShowDone ? "chevron-up" : "chevron-down") + '"></i>' +
+        (scheduleBetaShowDone ? "Hide completed tasks" : "Show earlier tasks · " + doneCount + " completed") + "</button>" : "") +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
       // just one "Tap to add a task" row, between the timeline and Later —
       // more blank slots exist behind it, but there's no reason to show them all
@@ -4745,6 +4759,11 @@
       render();
       return;
     }
+    if (ev.target.closest("#sbDoneToggle")) {
+      scheduleBetaShowDone = !scheduleBetaShowDone;
+      render();
+      return;
+    }
     if (ev.target.closest("#sbLaterAddBtn")) {
       var laterEl = document.getElementById("sbLaterInput");
       if (!laterEl.value.trim()) { laterEl.focus(); return; }
@@ -4960,6 +4979,18 @@
     );
     scheduleBetaDragEl = null;
     scheduleBetaDragPointerId = null;
+    // hidden (completed) rows aren't in the DOM — put them back in their own
+    // slots so the reorder + time re-chain treats the list as if all were shown
+    var dragRows = scheduleBetaRows(state, scheduleBetaViewDate);
+    var origOrder = [];
+    dragRows.forEach(function (r, i) { if (r.time) origOrder.push(i); });
+    dragRows.forEach(function (r, i) { if (!r.time && r.text) origOrder.push(i); });
+    if (origOrder.length !== newOrderIdx.length) {
+      var vis = {};
+      newOrderIdx.forEach(function (i) { vis[i] = true; });
+      var q = 0;
+      newOrderIdx = origOrder.map(function (i) { return vis[i] ? newOrderIdx[q++] : i; });
+    }
     reorderScheduleBeta(newOrderIdx);
   }
   scheduleBetaList.addEventListener("pointerup", endScheduleBetaDrag);
