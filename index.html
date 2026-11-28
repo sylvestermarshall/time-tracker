@@ -688,57 +688,6 @@
     <button class="sync-pill" id="syncPill" type="button">Checking sync…</button>
   </header>
 
-  <!-- ADD -->
-  <div class="panel" id="addPanel">
-    <form id="addForm" autocomplete="off">
-      <div class="field">
-        <label class="lbl" for="f-time"><i data-lucide="clock"></i>Start time</label>
-        <div class="time-wrap">
-          <input type="text" id="f-time" class="time-in" inputmode="numeric" autocomplete="off"
-                 maxlength="5" placeholder="0930" aria-label="Start time, 24-hour, type four digits" required
-                 enterkeyhint="next">
-          <button type="button" class="btn btn-ghost btn-small" id="nowBtn">Now</button>
-          <button type="button" class="btn btn-ghost btn-small" id="agoBtn" title="Tap to step back a minute at a time">1 min ago</button>
-        </div>
-      </div>
-      <div class="field">
-        <label class="lbl" for="f-task"><i data-lucide="zap"></i>Tasks</label>
-        <div class="chip-row" id="taskChips"></div>
-        <div class="input-clear-wrap">
-          <input type="text" id="f-task" placeholder="e.g. Reviewed pull requests" required
-                 enterkeyhint="next" role="combobox" aria-autocomplete="list" aria-expanded="false">
-          <button type="button" class="field-clear" id="f-task-clear" aria-label="Clear tasks field" tabindex="-1">&times;</button>
-        </div>
-        <div class="ac-list" id="taskAc" hidden></div>
-      </div>
-      <div class="field">
-        <label class="lbl" for="f-category"><i data-lucide="layout-grid"></i>Category</label>
-        <div class="chip-row" id="categoryChips"></div>
-        <div class="input-clear-wrap">
-          <input type="text" id="f-category" placeholder="e.g. Work" enterkeyhint="done"
-                 role="combobox" aria-autocomplete="list" aria-expanded="false">
-          <button type="button" class="field-clear" id="f-category-clear" aria-label="Clear category field" tabindex="-1">&times;</button>
-        </div>
-        <div class="ac-list" id="categoryAc" hidden></div>
-      </div>
-      <label class="check-row">
-        <input type="checkbox" id="f-concurrent"> Runs alongside another task (doesn't end the current one)
-      </label>
-      <div class="field" id="f-end-field" hidden>
-        <label class="lbl" for="f-end">End time <span class="opt">— optional, blank means ongoing</span></label>
-        <input type="text" id="f-end" class="time-in" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="ongoing" enterkeyhint="done">
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary" id="logBtn"><i data-lucide="play"></i>Log entry</button>
-      </div>
-    </form>
-  </div>
-
-  <!-- HOME: heading above the recent-entries preview -->
-  <div class="home-head" id="homeHead">
-    <span class="date-label" id="homeDateLabel"></span>
-  </div>
-
   <!-- DAY: full-day view with date navigation -->
   <div class="daynav" id="daynav" hidden>
     <button class="iconbtn" id="prevDay" aria-label="Previous day"><i data-lucide="chevron-left"></i></button>
@@ -746,10 +695,6 @@
     <input type="date" id="datePicker">
     <button class="iconbtn" id="nextDay" aria-label="Next day"><i data-lucide="chevron-right"></i></button>
   </div>
-
-  <div class="summary" id="summary" hidden></div>
-  <ul class="timeline" id="timeline"></ul>
-  <button class="btn btn-ghost show-more" id="showMore" type="button" hidden></button>
 
   <!-- GOALS: per-category / per-task daily targets -->
   <div id="goalsPage" hidden>
@@ -2199,13 +2144,15 @@
       route = "overview";
       viewDate = datedFrom("overview");
     } else if (h === "day" || h.indexOf("day/") === 0) {
-      route = "day";
-      viewDate = datedFrom("day");
+      // old "all entries" page is gone — a day link opens that day in the planner
+      route = "schedulebeta";
+      scheduleBetaViewDate = datedFrom("day");
     } else {
-      route = "home";
-      viewDate = todayKey();
+      // Home is the planner (formerly Schedule Beta), always opening on today
+      route = "schedulebeta";
+      scheduleBetaViewDate = todayKey();
     }
-    var isHome = route === "home", isGoals = route === "goals", isOverview = route === "overview";
+    var isHome = route === "schedulebeta" && !h, isGoals = route === "goals", isOverview = route === "overview";
     var isCategories = route === "categories", isMenu = route === "menu", isCompare = route === "compare";
     var isCompareDetail = route === "compareDetail";
     var isChips = route === "chips";
@@ -2213,12 +2160,10 @@
     var isAbc = route === "abc";
     var isSchedule = route === "schedule";
     var isScheduleBeta = route === "schedulebeta";
-    var dated = route === "day" || isOverview;
+    var dated = isOverview;
     var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isChips || isTrend || isAbc || isSchedule || isScheduleBeta;
-    document.getElementById("backHome").hidden = isHome;
+    document.getElementById("backHome").hidden = isScheduleBeta;
     document.getElementById("daynav").hidden = !dated;
-    document.getElementById("homeHead").hidden = !isHome;
-    document.getElementById("addPanel").hidden = !isHome;
     document.getElementById("goalsPage").hidden = !isGoals;
     document.getElementById("overviewPage").hidden = !isOverview;
     document.getElementById("categoriesPage").hidden = !isCategories;
@@ -2230,14 +2175,10 @@
     document.getElementById("scheduleBetaPage").hidden = !isScheduleBeta;
     document.getElementById("comparePage").hidden = !isCompare;
     document.getElementById("compareDetailPage").hidden = !isCompareDetail;
-    document.getElementById("timeline").hidden = otherPage;
-    document.getElementById("summary").hidden = otherPage || isHome;
-    document.getElementById("showMore").hidden = !isHome;
     window.scrollTo(0, 0);
     render();
   }
-  function goToDay(dayK) { location.hash = "#day/" + dayK; }
-  function goToOverview(dayK) { location.hash = "#overview/" + (dayK || todayKey()); }
+    function goToOverview(dayK) { location.hash = "#overview/" + (dayK || todayKey()); }
   function goToGoals() { location.hash = "#goals"; }
   function goToTasks() { location.hash = "#tasks"; }
   function goToCategories() { location.hash = "#categories"; }
@@ -2249,7 +2190,7 @@
   function goToScheduleBeta() { location.hash = "#schedulebeta"; }
   function goToCompare() { location.hash = "#compare"; }
   function goToCompareDetail(cat) { compareDetailCat = cat; location.hash = "#comparedetail"; }
-  function goDated(dayK) { (route === "overview" ? goToOverview : goToDay)(dayK); }
+  function goDated(dayK) { goToOverview(dayK); }
   function goHome() {
     // the detail page's back-chevron returns to Compare, not all the way
     // home — it's a drill-down from there, not its own top-level page
@@ -2262,7 +2203,6 @@
   function render() {
     renderInner();
     updateTabbar();
-    renderAddFormChips();
     updateWorkPulse();
     if (window.lucide) lucide.createIcons();
   }
@@ -2278,12 +2218,7 @@
     if (route === "schedulebeta") { renderScheduleBetaPage(); return; }
     if (route === "compare") { renderCompare(); return; }
     if (route === "compareDetail") { renderCompareDetailPage(); return; }
-    if (route === "home") viewDate = todayKey();
-    renderHeads();
-    // the day-total/category-breakdown summary is Day-view only now — Home
-    // skips it (Overview already covers this ground, with goals to boot)
-    if (route !== "home") renderSummary();
-    renderTimeline();
+    renderScheduleBetaPage();
   }
 
   function renderHeads() {
@@ -2291,10 +2226,9 @@
     var nice = keyToDate(viewDate).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
     var label = escapeHtml(nice) + (rel ? ' <span class="rel">' + escapeHtml(rel) + "</span>" : "");
     document.getElementById("dateLabel").innerHTML = label;
-    document.getElementById("homeDateLabel").innerHTML = label;
     document.getElementById("datePicker").value = viewDate;
     document.getElementById("pageTitle").textContent =
-      route === "day" ? nice : route === "overview" ? "Overview" : "Time Tracker";
+      route === "overview" ? "Overview" : "Time Tracker";
   }
 
   function goalKind(c) { return state.goalKinds[c] === "limit" ? "limit" : "invest"; }
@@ -2518,7 +2452,6 @@
     { act: "menu-chips", icon: "grip-vertical", label: "Quick-pick chips", go: goToChips },
     { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
     { act: "menu-schedule", icon: "calendar-clock", label: "Schedule", go: goToSchedule },
-    { act: "menu-schedulebeta", icon: "flask-conical", label: "Schedule Beta", go: goToScheduleBeta },
     { act: "menu-install", icon: "download", label: "Install app", go: installApp }
   ];
   // one-tap install: Chrome/Android/desktop expose a real install prompt;
@@ -3089,7 +3022,7 @@
     }, function () { catEl.focus(); });
   }
   function renderScheduleBetaPage() {
-    document.getElementById("pageTitle").textContent = "Schedule Beta";
+    document.getElementById("pageTitle").textContent = "Time Tracker";
     var box = document.getElementById("scheduleBetaList");
     var dayK = scheduleBetaViewDate;
     var rows = scheduleBetaRows(state, dayK);
@@ -3464,197 +3397,6 @@
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
-  }
-
-  function renderSummary() {
-    var box = document.getElementById("summary");
-    var allRows = rowsForDay(viewDate).filter(function (r) { return !r.entry.stop; });
-    if (!allRows.length) { box.hidden = true; box.innerHTML = ""; return; }
-    var now = Date.now();
-    var isToday = viewDate === todayKey();
-
-    // roll one lane's rows up into { total, byCat } — Option A keeps the lanes apart
-    function tally(rows) {
-      var byCat = {}, total = 0, count = 0;
-      rows.forEach(function (r) {
-        var start = new Date(r.entry.startAt).getTime();
-        var end = r.endAt ? new Date(r.endAt).getTime() : (r.ongoing && isToday ? now : null);
-        if (end == null) { count++; return; }
-        var dur = Math.max(0, end - start);
-        total += dur; count++;
-        var c = r.entry.category || "—";
-        byCat[c] = (byCat[c] || 0) + dur;
-      });
-      return { byCat: byCat, total: total, count: count };
-    }
-    function catChips(byCat) {
-      return Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; }).map(function (c) {
-        return '<span class="lg">' + iconBadgeHtml(c, true) +
-          escapeHtml(c) + " · " + fmtDuration(byCat[c]) + "</span>";
-      }).join("");
-    }
-
-    var main = tally(allRows.filter(function (r) { return r.lane === "main"; }));
-    var along = tally(allRows.filter(function (r) { return r.lane === "alongside"; }));
-
-    var mainCats = Object.keys(main.byCat).sort(function (a, b) { return main.byCat[b] - main.byCat[a]; });
-    var bar = mainCats.map(function (c) {
-      var pct = main.total ? (main.byCat[c] / main.total * 100) : 0;
-      return '<span style="width:' + pct.toFixed(2) + '%;background:' + catColor(c) + '"></span>';
-    }).join("");
-
-    var html =
-      '<div class="summary-total">Tracked <b>' + fmtDuration(main.total) + "</b> across " + main.count +
-      " " + (main.count === 1 ? "entry" : "entries") + "</div>" +
-      (main.total ? '<div class="cat-bar">' + bar + "</div>" : "") +
-      '<div class="cat-legend">' + catChips(main.byCat) + "</div>";
-
-    if (along.count) {
-      html += '<div class="along-summary">' +
-        '<div class="along-head">+ <b>' + fmtDuration(along.total) + "</b> alongside · " + along.count +
-        " " + (along.count === 1 ? "entry" : "entries") + "</div>" +
-        '<div class="cat-legend">' + catChips(along.byCat) + "</div>" +
-      "</div>";
-    }
-
-    box.hidden = false;
-    box.innerHTML = html;
-  }
-
-  function renderTimeline() {
-    var ul = document.getElementById("timeline");
-    var showMore = document.getElementById("showMore");
-    var now = Date.now();
-    var isToday = viewDate === todayKey();
-    var allRows = rowsForDay(viewDate);
-    var nonStop = allRows.filter(function (r) { return !r.entry.stop; });
-
-    function rowDuration(r) {
-      var s = new Date(r.entry.startAt).getTime();
-      var end = r.endAt ? new Date(r.endAt).getTime() : (r.ongoing && isToday ? now : null);
-      return end == null ? 0 : Math.max(0, end - s);
-    }
-    // whole-day time per category, per lane (matches the split-lane summary)
-    var catTotals = {};
-    allRows.forEach(function (r) {
-      if (r.entry.stop || !r.entry.category) return;
-      var k = r.lane + "|" + r.entry.category;
-      catTotals[k] = (catTotals[k] || 0) + rowDuration(r);
-    });
-
-    // home shows only what's running now; the full day view shows everything
-    var rows = route === "home" ? allRows.filter(function (r) { return r.ongoing; }) : allRows;
-    if (route === "home") {
-      // if the thing that's actually still running started before today
-      // (e.g. logged going to bed last night), rowsForDay(today) can't see
-      // it — splice it in directly so Home never looks like tracking
-      // stopped at midnight just because nothing's been logged today yet
-      var openRow = globalOngoingMainRow();
-      if (openRow && !rows.some(function (r) { return r.entry.id === openRow.entry.id; })) {
-        rows = [openRow].concat(rows);
-      }
-    }
-    showMore.hidden = route !== "home";
-    if (route === "home") {
-      showMore.textContent = "Show all " + nonStop.length + (nonStop.length === 1 ? " entry →" : " entries →");
-    }
-
-    if (!rows.length) {
-      ul.innerHTML = '<li class="empty">' +
-        (route === "home"
-          ? (nonStop.length ? "Nothing running right now." : "Nothing logged yet today.")
-          : "Nothing logged for this day yet.") +
-        "</li>";
-      return;
-    }
-
-    var focusSplit = computeFocusSplit(viewDate);
-    var focusRowHtml = "";
-    var toggleRows = route === "home" ? rows.filter(function (r) { return !r.entry.stop; }) : [];
-    if (toggleRows.length >= 2) {
-      var activeId = currentActiveEntryId(toggleRows);
-      focusRowHtml = '<li class="focus-toggle" role="radiogroup" aria-label="Which task has your attention?">' +
-        toggleRows.map(function (r) {
-          var isActive = r.entry.id === activeId;
-          return '<button type="button" class="focus-pill' + (isActive ? " active" : "") + '" data-act="focus-switch" data-id="' +
-            r.entry.id + '" aria-pressed="' + isActive + '">' + escapeHtml(r.entry.task || "(no task)") + "</button>";
-        }).join("") +
-      "</li>";
-    }
-
-    ul.innerHTML = focusRowHtml + rows.map(function (r) {
-      var e = r.entry;
-      if (e.stop) {
-        return '<li class="stopmark" data-id="' + e.id + '">ended ' + fmtClock(e.startAt) +
-          ' · <button type="button" data-act="del-stop">remove</button></li>';
-      }
-      var along = r.lane === "alongside";
-      var startMs = new Date(e.startAt).getTime();
-      var endMs = r.endAt ? new Date(r.endAt).getTime() : null;
-      var durInner = "";
-      if (endMs != null) {
-        durInner = fmtDuration(endMs - startMs);
-      } else if (r.ongoing && viewDate === todayKey()) {
-        durInner = fmtDuration(now - startMs) +
-          (along ? '<button type="button" class="dur-stop" data-act="end-now" title="End now">■</button>' : "") +
-          '<span class="now">now</span>';
-      }
-      var durHtml = durInner
-        ? '<span class="t-dur' + (r.hasManualEnd ? " manual" : "") + '"' +
-          (r.hasManualEnd ? ' title="end time set manually"' : "") + ">" + durInner + "</span>"
-        : '<span class="t-dur muted">—</span>';
-      var catTotal = e.category ? (catTotals[r.lane + "|" + e.category] || 0) : 0;
-      var catTotalHtml = catTotal
-        ? '<span class="entry-cat-total" style="color:' + catColor(e.category) + '" title="Total ' +
-          escapeHtml(e.category) + " on this day\">" + fmtDuration(catTotal) + "</span>"
-        : "";
-      // supplementary only — never affects the duration shown above; only
-      // shown for entries computeFocusSplit found genuinely overlapping
-      var focusHtml = focusSplit.overlapped[e.id]
-        ? '<span class="entry-focus">' +
-            '<span class="entry-focus-num">~' + fmtMins(focusSplit.minutes[e.id] || 0) + "</span>" +
-            '<span class="entry-focus-label">' + (focusSplit.percent[e.id] || 0) + "%</span>" +
-          "</span>"
-        : "";
-      // flags the spliced-in cross-midnight row on Home (see
-      // globalOngoingMainRow) so it reads as "11:00 PM yesterday", not just
-      // a bare time that looks like it belongs to today
-      var startDayK = dateKey(new Date(e.startAt));
-      var crossDayHtml = startDayK !== viewDate
-        ? '<span class="entry-start-day">' + escapeHtml(relLabel(startDayK) || niceDateLabel(startDayK)) + "</span>"
-        : "";
-      return '<li class="entry' + (along ? " alongside" : "") + '" data-id="' + e.id + '">' +
-        '<div class="entry-head">' +
-          '<span class="entry-left">' +
-            '<span class="entry-time">' + crossDayHtml + '<span class="t-start">' + fmtClock(e.startAt) + "</span>" + durHtml + "</span>" +
-            '<span class="entry-main">' +
-              '<span class="entry-task">' + escapeHtml(e.task || "(no task)") + "</span><br>" +
-              (e.category ? '<span class="entry-category" style="' + catStyle(e.category) + '">' + escapeHtml(e.category) + "</span>" : "") +
-            "</span>" +
-          "</span>" +
-          focusHtml +
-          catTotalHtml +
-        "</div>" +
-        '<div class="entry-edit" hidden>' +
-          '<div class="row">' +
-            '<div class="field" style="flex:1"><label class="lbl">Start time</label><div class="time-wrap"><input type="text" class="time-in" inputmode="numeric" maxlength="5" data-f="time" value="' + fmtClock(e.startAt) + '">' +
-              '<button type="button" class="btn btn-ghost btn-small" data-act="now-start">Now</button></div></div>' +
-            '<div class="field" style="flex:1"><label class="lbl">End time</label><div class="time-wrap"><input type="text" class="time-in" inputmode="numeric" maxlength="5" data-f="end"' +
-              (along && !e.endAt ? ' data-prefill-now="1"' : "") +
-              ' value="' + (e.endAt ? fmtClock(e.endAt) : "") + '" placeholder="' + (r.autoEndAt ? fmtClock(r.autoEndAt) + " (auto)" : "ongoing") + '">' +
-              '<button type="button" class="btn btn-ghost btn-small" data-act="now-end">Now</button></div></div>' +
-          "</div>" +
-          '<div class="field"><label class="lbl">Task</label><input type="text" data-f="task" autocomplete="off" value="' + escapeHtml(e.task) + '"><div class="ac-list" data-ac="task" hidden></div></div>' +
-          '<div class="field"><label class="lbl">Category</label><input type="text" data-f="category" autocomplete="off" value="' + escapeHtml(e.category) + '"><div class="ac-list" data-ac="category" hidden></div></div>' +
-          '<label class="check-row"><input type="checkbox" data-f="concurrent"' + (e.concurrent ? " checked" : "") + '> Runs alongside other tasks (concurrent)</label>' +
-          '<div class="form-actions">' +
-            '<button type="button" class="btn btn-primary btn-small" data-act="save">Save</button>' +
-            '<button type="button" class="btn btn-ghost btn-small" data-act="cancel">Cancel</button>' +
-            '<button type="button" class="btn btn-small btn-danger" data-act="delete">Delete</button>' +
-          "</div>" +
-        "</div>" +
-      "</li>";
-    }).join("");
   }
 
   // ---------- mutations ----------
@@ -4611,90 +4353,6 @@
     });
   }
 
-  // ---------- add form ----------
-  var fTime = document.getElementById("f-time");
-  var fTask = document.getElementById("f-task");
-  var fCat = document.getElementById("f-category");
-
-  // the × inside each field clears it in one tap — no reaching for backspace
-  // and holding it down. Visibility is pure CSS (:placeholder-shown), so it
-  // tracks the value regardless of whether it got there by typing, a chip
-  // tap, or autocomplete — this handler only needs to do the clearing.
-  document.getElementById("f-task-clear").addEventListener("click", function () {
-    fTask.value = "";
-    hideTaskAc();
-    fTask.focus();
-  });
-  document.getElementById("f-category-clear").addEventListener("click", function () {
-    fCat.value = "";
-    hideAc();
-    fCat.focus();
-  });
-
-  var agoBtn = document.getElementById("agoBtn");
-  var agoN = 0; // 0 = not stepped back yet; cycles 1 → 2 → 3 → 1
-  function resetAgo() { agoN = 0; agoBtn.textContent = "1 min ago"; }
-  document.getElementById("nowBtn").addEventListener("click", function () { fTime.value = nowHHMM(); resetAgo(); });
-  agoBtn.addEventListener("click", function () {
-    agoN = (agoN % 3) + 1;
-    fTime.value = hhmmMinsAgo(agoN);
-    agoBtn.textContent = agoN + " min ago";
-  });
-
-  attachTimeInput(fTime);
-  // focusing the new-entry time field clears it so you can type fresh 4 digits
-  // (the inline edit field keeps its value)
-  fTime.addEventListener("focus", function () { fTime.value = ""; });
-  // once a full 4-digit time is in, jump to the task field automatically
-  fTime.addEventListener("input", function () {
-    var digits = fTime.value.replace(/\D/g, "");
-    if (digits.length === 4) {
-      var t = normTime(digits);
-      if (t) { fTime.value = t; fTask.focus(); }
-    }
-  });
-  // return key advances to the next field instead of doing nothing
-  fTime.addEventListener("keydown", function (ev) {
-    if (ev.key !== "Enter") return;
-    ev.preventDefault();
-    fTask.focus();
-  });
-
-  var fConcurrent = document.getElementById("f-concurrent");
-  var fEnd = document.getElementById("f-end");
-  var fEndField = document.getElementById("f-end-field");
-  var logBtn = document.getElementById("logBtn");
-  attachTimeInput(fEnd);
-  fConcurrent.addEventListener("change", function () {
-    fEndField.hidden = !fConcurrent.checked;
-    logBtn.textContent = fConcurrent.checked ? "Log alongside" : "Log entry";
-  });
-
-  document.getElementById("addForm").addEventListener("submit", function (ev) {
-    ev.preventDefault();
-    var t = fTime.value.trim() ? normTime(fTime.value) : nowHHMM();
-    if (!t) { fTime.value = ""; fTime.focus(); return; }
-    fTime.value = t;
-    if (!fTask.value.trim()) { fTask.focus(); return; }
-    var concurrent = fConcurrent.checked;
-    var endHHMM = "";
-    if (concurrent && fEnd.value.trim()) {
-      endHHMM = normTime(fEnd.value);
-      if (!endHHMM) { fEnd.focus(); return; }
-    }
-    addEntry(t, fTask.value, fCat.value, { concurrent: concurrent, endHHMM: endHHMM });
-    fTask.value = "";
-    fEnd.value = "";
-    fConcurrent.checked = false;
-    fEndField.hidden = true;
-    logBtn.textContent = "Log entry";
-    fTime.value = nowHHMM();
-    resetAgo();
-    hideAc();
-    hideTaskAc();
-    fTask.focus();
-  });
-
   // ---------- category & task suggestions ----------
   // shared matching + dropdown wiring, used both by the add form's fields
   // and by each entry's inline edit fields (see attachEditAc)
@@ -4813,59 +4471,11 @@
     return hide;
   }
 
-  // add form's category field
-  var acList = document.getElementById("categoryAc");
-  // clicking into the category field clears whatever's there (it stays filled after
-  // a log as a sticky default) so a fresh pick / type is quick — this has to
-  // run before wireCategoryAc's own focus handler so the dropdown reflects
-  // the cleared value, not the stale one
-  fCat.addEventListener("focus", function () { fCat.value = ""; });
-  function chooseCategory(name) {
-    fCat.value = name;
-    hideAc();
-    // that's the last field in the usual flow — dismiss the keyboard so
-    // Log entry is visible right away instead of needing a scroll
-    fCat.blur();
-  }
-  var hideAc = wireCategoryAc(fCat, acList, chooseCategory);
-
-  // add form's task field — picking a suggestion autofills its category
-  // (still editable afterward)
-  var taskAc = document.getElementById("taskAc");
-  function chooseTask(name, cat) {
-    fTask.value = name;
-    hideTaskAc();
-    if (cat) {
-      fCat.value = cat;
-      // category came along for free — dismiss the keyboard so Log entry
-      // is visible right away instead of needing a scroll
-      fTask.blur();
-    } else {
-      fCat.focus();
-    }
-  }
-  var hideTaskAc = wireTaskAc(fTask, taskAc, chooseTask, function () { fCat.focus(); });
-
-  // each entry's inline edit box gets the same suggestions on its Task and
-  // Category fields — wired fresh whenever the box is opened (see the
-  // timeline click handler below)
-  function attachEditAc(editBox) {
-    var taskEl = editBox.querySelector('[data-f="task"]');
-    var catEl = editBox.querySelector('[data-f="category"]');
-    wireCategoryAc(catEl, editBox.querySelector('[data-ac="category"]'), function (name) { catEl.value = name; });
-    wireTaskAc(taskEl, editBox.querySelector('[data-ac="task"]'), function (name, cat) {
-      taskEl.value = name;
-      if (cat) catEl.value = cat;
-    }, function () { catEl.focus(); });
-  }
-
   // quick-pick chips: every category/task you've defined or ever logged,
   // minus ones you've removed on the "Quick-pick chips" menu page. Order is
   // most-used-first until you drag them into a manual order there, at which
   // point that order wins (with anything not yet placed trailing after it,
   // most-used-first) — see orderedNames.
-  var taskChips = document.getElementById("taskChips");
-  var categoryChips = document.getElementById("categoryChips");
   function taskCounts() {
     var counts = {};
     state.entries.forEach(function (e) { if (e.task) counts[e.task] = (counts[e.task] || 0) + 1; });
@@ -4907,93 +4517,6 @@
       return s;
     });
   }
-  function renderCategoryChips() {
-    var counts = categoryCounts();
-    var names = visibleNames("categories", manageableCategories());
-    var top = orderedNames(names, state.chipOrder.categories, counts);
-    categoryChips.innerHTML = top.map(function (c) {
-      return '<button type="button" class="chip" data-name="' + escapeHtml(c) + '">' + escapeHtml(c) + "</button>";
-    }).join("");
-  }
-  function renderTaskChips() {
-    var counts = taskCounts();
-    var names = visibleNames("tasks", allTaskNames());
-    var top = orderedNames(names, state.chipOrder.tasks, counts);
-    taskChips.innerHTML = top.map(function (t) {
-      return '<button type="button" class="chip" data-name="' + escapeHtml(t) + '">' + escapeHtml(t) + "</button>";
-    }).join("");
-  }
-  function renderAddFormChips() { renderCategoryChips(); renderTaskChips(); }
-  categoryChips.addEventListener("click", function (ev) {
-    var chip = ev.target.closest(".chip");
-    if (!chip) return;
-    chooseCategory(chip.dataset.name);
-  });
-  taskChips.addEventListener("click", function (ev) {
-    var chip = ev.target.closest(".chip");
-    if (!chip) return;
-    var name = chip.dataset.name;
-    chooseTask(name, state.taskCatalog[name]);
-  });
-
-  // ---------- timeline interactions ----------
-  document.getElementById("timeline").addEventListener("click", function (ev) {
-    var focusPill = ev.target.closest(".focus-pill");
-    if (focusPill) { recordFocusSwitch(focusPill.dataset.id); return; }
-
-    var stopLi = ev.target.closest(".stopmark");
-    if (stopLi && ev.target.dataset.act === "del-stop") { deleteEntry(stopLi.dataset.id); return; }
-
-    var li = ev.target.closest(".entry");
-    if (!li) return;
-    var id = li.dataset.id;
-    var editBox = li.querySelector(".entry-edit");
-    var act = ev.target.dataset.act;
-
-    if (ev.target.closest(".entry-head") && !act) {
-      var willOpen = editBox.hidden;
-      document.querySelectorAll(".entry-edit").forEach(function (b) { b.hidden = true; });
-      editBox.hidden = !willOpen;
-      if (willOpen) {
-        attachTimeInput(editBox.querySelector('[data-f="time"]'));
-        var endEl = editBox.querySelector('[data-f="end"]');
-        attachTimeInput(endEl);
-        attachEditAc(editBox);
-        // an ongoing alongside entry: default its end to "now" so a quick Save
-        // just closes it; first tap on the field wipes it for a different time
-        if (endEl.dataset.prefillNow === "1" && !endEl.value) {
-          endEl.value = nowHHMM();
-          endEl.addEventListener("focus", function clr() {
-            endEl.value = "";
-            endEl.removeEventListener("focus", clr);
-          });
-        }
-      }
-      return;
-    }
-    if (act === "now-start") { editBox.querySelector('[data-f="time"]').value = nowHHMM(); return; }
-    if (act === "now-end") { editBox.querySelector('[data-f="end"]').value = nowHHMM(); return; }
-    if (act === "cancel") { editBox.hidden = true; render(); return; }
-    if (act === "delete") { if (confirm("Delete this entry?")) deleteEntry(id); return; }
-    if (act === "end-now") { endEntryNow(id); return; }
-    if (act === "save") {
-      var timeEl = editBox.querySelector('[data-f="time"]');
-      var t = normTime(timeEl.value);
-      if (!t) { timeEl.focus(); return; }
-      var endEl = editBox.querySelector('[data-f="end"]');
-      var endRaw = endEl.value.trim();
-      var endNorm = endRaw ? normTime(endRaw) : "";
-      if (endRaw && !endNorm) { endEl.focus(); return; }
-      updateEntry(id, {
-        time: t,
-        end: endNorm,
-        concurrent: editBox.querySelector('[data-f="concurrent"]').checked,
-        task: editBox.querySelector('[data-f="task"]').value,
-        category: editBox.querySelector('[data-f="category"]').value
-      });
-    }
-  });
-
   // ---------- navigation ----------
   function shiftDay(delta) {
     var d = keyToDate(viewDate);
@@ -5005,7 +4528,6 @@
   document.getElementById("datePicker").addEventListener("change", function (ev) {
     if (ev.target.value) goDated(ev.target.value);
   });
-  document.getElementById("showMore").addEventListener("click", function () { goToDay(viewDate); });
   document.getElementById("backHome").addEventListener("click", goHome);
   window.addEventListener("hashchange", applyRoute);
 
@@ -5406,7 +4928,7 @@
   function updateTabbar() {
     // Goals/Tasks/Categories/Compare/Chips/Trend/Day have no tab of their own —
     // they're reached through Menu, so anything else falls back to highlighting it.
-    var activeTab = route === "home" || route === "overview" || route === "abc" ? route : "menu";
+    var activeTab = route === "schedulebeta" ? "home" : route === "overview" || route === "abc" ? route : "menu";
     document.querySelectorAll("#tabbar .tab-btn").forEach(function (btn) {
       btn.classList.toggle("active", btn.dataset.tab === activeTab);
     });
@@ -5574,10 +5096,6 @@
     if (route === "schedulebeta") { updateWorkPulse(); return; }
     if (viewDate !== todayKey()) return;
     if (route === "overview") { renderOverview(); return; }
-    if ((route === "home" || route === "day") && document.querySelector(".t-dur .now")) {
-      if (route === "day") renderSummary();
-      renderTimeline();
-    }
   }, 30000);
 
   // ---------- sync modal ----------
@@ -5685,7 +5203,6 @@
   });
 
   // ---------- init ----------
-  fTime.value = nowHHMM();
   applyRoute();
   initSync();
 })();
