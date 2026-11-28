@@ -665,9 +665,8 @@
     <div class="header-row">
       <button class="iconbtn" id="backHome" aria-label="Back to today" hidden><i data-lucide="chevron-left"></i></button>
       <h1 id="pageTitle">Time Tracker</h1>
-      <button class="iconbtn" id="backupBtn" title="Backup / restore" aria-label="Backup or restore"><i data-lucide="upload-cloud"></i></button>
     </div>
-    <button class="sync-pill" id="syncPill" type="button">Checking sync…</button>
+    <button class="sync-pill" id="syncPill" type="button" hidden>Checking sync…</button>
   </header>
 
   <!-- DAY: full-day view with date navigation -->
@@ -700,6 +699,20 @@
   <!-- MENU: hub for the pages that moved off the bottom tab bar -->
   <div id="menuPage" hidden>
     <div id="menuList"></div>
+  </div>
+
+  <!-- DATA: sync status + backup / restore -->
+  <div id="dataPage" hidden>
+    <div class="goal-section">
+      <div class="goal-section-label">Sync</div>
+      <div class="goal-section-sub">Your entries sync between your devices through a private Gist on your GitHub account. Tap the status to set up or fix it.</div>
+      <button class="sync-pill" id="syncPillData" type="button">Checking sync…</button>
+    </div>
+    <div class="goal-section" style="margin-top:1.4rem;">
+      <div class="goal-section-label">Backup / restore</div>
+      <div class="goal-section-sub">Save a copy of all your data as text or a file, or restore from one.</div>
+      <button type="button" class="btn btn-ghost btn-small" id="backupBtn" style="margin-top:0.5rem;"><i data-lucide="upload-cloud"></i>Backup / restore</button>
+    </div>
   </div>
 
   <!-- HELP: user manual -->
@@ -1528,21 +1541,23 @@
 
   function setSyncStatus(mode) {
     syncMode = mode;
-    var pill = document.getElementById("syncPill");
-    pill.classList.remove("ok", "err");
-    if (mode === "synced") { pill.textContent = "Synced across your devices"; pill.classList.add("ok"); }
-    else if (mode === "syncing") { pill.textContent = "Saving…"; pill.classList.add("ok"); }
-    else if (mode === "local") { pill.textContent = "Local only — tap to set up sync"; pill.classList.add("err"); }
-    else if (mode === "badtoken") { pill.textContent = "Sync key not working — tap to fix"; pill.classList.add("err"); }
-    else if (mode === "error") { pill.textContent = "Not synced — tap to retry"; pill.classList.add("err"); }
-    else { pill.textContent = "Checking sync…"; }
+    document.querySelectorAll(".sync-pill").forEach(function (pill) {
+      pill.classList.remove("ok", "err");
+      if (mode === "synced") { pill.textContent = "Synced across your devices"; pill.classList.add("ok"); }
+      else if (mode === "syncing") { pill.textContent = "Saving…"; pill.classList.add("ok"); }
+      else if (mode === "local") { pill.textContent = "Local only — tap to set up sync"; pill.classList.add("err"); }
+      else if (mode === "badtoken") { pill.textContent = "Sync key not working — tap to fix"; pill.classList.add("err"); }
+      else if (mode === "error") { pill.textContent = "Not synced — tap to retry"; pill.classList.add("err"); }
+      else { pill.textContent = "Checking sync…"; }
+    });
     updateSyncPillVisibility();
   }
-  // the pill only shows on the Menu page, or anywhere when something's wrong
+  // the header pill is a warning only: it shows on any page except Data
+  // (which has its own always-visible status) when something's wrong
   // (not synced / no key / key rejected) so it can't be missed
   function updateSyncPillVisibility() {
     var bad = syncMode === "error" || syncMode === "badtoken" || syncMode === "local";
-    document.getElementById("syncPill").hidden = !(bad || route === "menu");
+    document.getElementById("syncPill").hidden = !(bad && route !== "data");
   }
 
   function findOrCreateGist() {
@@ -2103,6 +2118,8 @@
       route = "categories";
     } else if (h === "menu") {
       route = "menu";
+    } else if (h === "data") {
+      route = "data";
     } else if (h === "help") {
       route = "help";
     } else if (h === "chips") {
@@ -2136,12 +2153,13 @@
     var isCompareDetail = route === "compareDetail";
     var isChips = route === "chips";
     var isHelp = route === "help";
+    var isData = route === "data";
     var isTrend = route === "trend";
     var isAbc = route === "abc";
     var isSchedule = route === "schedule";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isChips || isTrend || isAbc || isSchedule || isScheduleBeta || isHelp;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isChips || isTrend || isAbc || isSchedule || isScheduleBeta || isHelp || isData;
     document.getElementById("backHome").hidden = isScheduleBeta;
     document.getElementById("daynav").hidden = !dated;
     document.getElementById("goalsPage").hidden = !isGoals;
@@ -2150,6 +2168,7 @@
     document.getElementById("menuPage").hidden = !isMenu;
     document.getElementById("chipsPage").hidden = !isChips;
     document.getElementById("helpPage").hidden = !isHelp;
+    document.getElementById("dataPage").hidden = !isData;
     updateSyncPillVisibility();
     document.getElementById("trendPage").hidden = !isTrend;
     document.getElementById("abcPage").hidden = !isAbc;
@@ -2165,6 +2184,7 @@
   function goToTasks() { location.hash = "#tasks"; }
   function goToCategories() { location.hash = "#categories"; }
   function goToMenu() { location.hash = "#menu"; }
+  function goToData() { location.hash = "#data"; }
   function goToHelp() { location.hash = "#help"; }
   function goToChips() { location.hash = "#chips"; }
   function goToTrend() { location.hash = "#trend"; }
@@ -2195,6 +2215,7 @@
     if (route === "menu") { renderMenu(); return; }
     if (route === "chips") { renderChipsPage(); return; }
     if (route === "help") { renderHelpPage(); return; }
+    if (route === "data") { document.getElementById("pageTitle").textContent = "Data"; return; }
     if (route === "trend") { renderTrend(); return; }
     if (route === "abc") { renderAbcPage(); return; }
     if (route === "schedule") { renderSchedulePage(); return; }
@@ -2435,6 +2456,7 @@
     { act: "menu-chips", icon: "grip-vertical", label: "Quick-pick chips", go: goToChips },
     { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
     { act: "menu-schedule", icon: "calendar-clock", label: "Schedule", go: goToSchedule },
+    { act: "menu-data", icon: "database", label: "Data", go: goToData },
     { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp },
     { act: "menu-install", icon: "download", label: "Install app", go: installApp }
   ];
@@ -2509,11 +2531,12 @@
         "<b>Quick-pick chips</b> — reorder or hide the one-tap task and category buttons.",
         "<b>Category trend</b> — one category's daily total over a date range.",
         "<b>Schedule</b> — a simpler fixed plan of 30 rows.",
+        "<b>Data</b> — sync status and backup / restore.",
         "<b>Install app</b> — add Time Tracker to your phone's home screen."
       ]) +
-      sec("refresh-cw", "Sync, backup and offline", [
-        "The pill at the top shows sync status. Tap it to paste your GitHub token (once per device). Your data is stored in a private Gist on your own GitHub account.",
-        "The cloud icon at the top right opens <b>Backup / restore</b> so you can save your data as a file or restore it.",
+      sec("refresh-cw", "Data, sync and offline", [
+        "<b>Menu → Data</b> shows sync status. Tap it to paste your GitHub token (once per device). Your data is stored in a private Gist on your own GitHub account. If sync ever breaks, a red warning appears at the top of every page.",
+        "<b>Menu → Data → Backup / restore</b> lets you save your data as a file or restore it.",
         "The installed app works offline and syncs again when you're back online. If an <b>Update available</b> button appears, tap it to load the latest version."
       ]);
   }
@@ -5134,9 +5157,11 @@
   var syncTokenStatus = document.getElementById("syncTokenStatus");
   function openSyncModal() { syncTokenInput.value = getToken(); syncTokenStatus.textContent = ""; syncModal.classList.add("open"); }
   function closeSyncModal() { syncModal.classList.remove("open"); }
-  document.getElementById("syncPill").addEventListener("click", function () {
-    if (syncMode === "error") { flushToRemote(); return; }
-    openSyncModal();
+  document.querySelectorAll(".sync-pill").forEach(function (pill) {
+    pill.addEventListener("click", function () {
+      if (syncMode === "error") { flushToRemote(); return; }
+      openSyncModal();
+    });
   });
   document.getElementById("closeSyncModal").addEventListener("click", closeSyncModal);
   syncModal.addEventListener("click", function (ev) { if (ev.target === syncModal) closeSyncModal(); });
