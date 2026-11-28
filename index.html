@@ -720,6 +720,11 @@
     <div id="menuList"></div>
   </div>
 
+  <!-- HELP: user manual -->
+  <div id="helpPage" hidden>
+    <div id="helpBody"></div>
+  </div>
+
   <!-- CHIPS: reorder / remove the log form's quick-pick chips -->
   <div id="chipsPage" hidden>
     <div id="chipsList"></div>
@@ -2126,6 +2131,8 @@
       route = "categories";
     } else if (h === "menu") {
       route = "menu";
+    } else if (h === "help") {
+      route = "help";
     } else if (h === "chips") {
       route = "chips";
     } else if (h === "trend") {
@@ -2156,12 +2163,13 @@
     var isCategories = route === "categories", isMenu = route === "menu", isCompare = route === "compare";
     var isCompareDetail = route === "compareDetail";
     var isChips = route === "chips";
+    var isHelp = route === "help";
     var isTrend = route === "trend";
     var isAbc = route === "abc";
     var isSchedule = route === "schedule";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isChips || isTrend || isAbc || isSchedule || isScheduleBeta;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isChips || isTrend || isAbc || isSchedule || isScheduleBeta || isHelp;
     document.getElementById("backHome").hidden = isScheduleBeta;
     document.getElementById("daynav").hidden = !dated;
     document.getElementById("goalsPage").hidden = !isGoals;
@@ -2169,6 +2177,7 @@
     document.getElementById("categoriesPage").hidden = !isCategories;
     document.getElementById("menuPage").hidden = !isMenu;
     document.getElementById("chipsPage").hidden = !isChips;
+    document.getElementById("helpPage").hidden = !isHelp;
     document.getElementById("trendPage").hidden = !isTrend;
     document.getElementById("abcPage").hidden = !isAbc;
     document.getElementById("schedulePage").hidden = !isSchedule;
@@ -2183,6 +2192,7 @@
   function goToTasks() { location.hash = "#tasks"; }
   function goToCategories() { location.hash = "#categories"; }
   function goToMenu() { location.hash = "#menu"; }
+  function goToHelp() { location.hash = "#help"; }
   function goToChips() { location.hash = "#chips"; }
   function goToTrend() { location.hash = "#trend"; }
   function goToAbc() { location.hash = "#abc"; }
@@ -2212,6 +2222,7 @@
     if (route === "categories") { renderCategories(); return; }
     if (route === "menu") { renderMenu(); return; }
     if (route === "chips") { renderChipsPage(); return; }
+    if (route === "help") { renderHelpPage(); return; }
     if (route === "trend") { renderTrend(); return; }
     if (route === "abc") { renderAbcPage(); return; }
     if (route === "schedule") { renderSchedulePage(); return; }
@@ -2365,7 +2376,7 @@
     var cats = Object.keys(byCat).sort(function (a, b) { return a.localeCompare(b); });
     if (!cats.length) return '<p class="goals-empty">No tasks logged yet.</p>';
 
-    return '<p class="goals-intro">A daily budget for tasks you want to keep tight — usually about being more efficient. Grouped by category, most-used first; type a time on any you care about. <b>Default</b> is how long a task normally takes — set it here and picking that task in Schedule Beta’s insert form fills its Duration in for you. <b>Budget</b> is the daily cap, same as before.</p>' +
+    return '<p class="goals-intro">A daily budget for tasks you want to keep tight — usually about being more efficient. Grouped by category, most-used first; type a time on any you care about. <b>Default</b> is how long a task normally takes — set it here and picking that task in Home’s insert form fills its Duration in for you. <b>Budget</b> is the daily cap, same as before.</p>' +
       '<div class="task-goal-head"><span class="sp-default">Default</span><span class="sp-budget">Budget</span></div>' +
       cats.map(function (cat) {
         var names = Object.keys(byCat[cat]).sort(function (a, b) {
@@ -2404,7 +2415,7 @@
       (byCat[c] || (byCat[c] = [])).push(t);
     });
 
-    var html = '<p class="goals-intro">Define the tasks you do under each category. Start typing one of them in the log form’s Tasks field and it’ll offer it — pick it and the category fills in automatically (you can still edit it).</p>' +
+    var html = '<p class="goals-intro">Define the tasks you do under each category. Start typing one of them in the Later field on Home (or a row’s Task field) and it’ll offer it — pick it and the category fills in automatically (you can still edit it).</p>' +
       '<div class="field">' +
         '<label class="lbl" for="newCatInput">Add a category</label>' +
         '<div class="row"><input type="text" id="newCatInput" placeholder="e.g. Work">' +
@@ -2452,6 +2463,7 @@
     { act: "menu-chips", icon: "grip-vertical", label: "Quick-pick chips", go: goToChips },
     { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
     { act: "menu-schedule", icon: "calendar-clock", label: "Schedule", go: goToSchedule },
+    { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp },
     { act: "menu-install", icon: "download", label: "Install app", go: installApp }
   ];
   // one-tap install: Chrome/Android/desktop expose a real install prompt;
@@ -2486,6 +2498,54 @@
     }).join("");
   }
 
+  // ---------- how-to / user manual ----------
+  function renderHelpPage() {
+    document.getElementById("pageTitle").textContent = "How to use";
+    function sec(icon, title, items) {
+      return '<div class="goal-section">' +
+        '<div class="goal-section-label"><i data-lucide="' + icon + '" style="width:1rem;height:1rem;vertical-align:-0.15em;margin-right:0.35rem;color:var(--accent);"></i>' + title + "</div>" +
+        '<ul style="margin:0.4rem 0 0;padding-left:1.2rem;font-size:0.88rem;line-height:1.6;color:var(--ink-soft);">' +
+          items.map(function (t) { return "<li>" + t + "</li>"; }).join("") +
+        "</ul></div>";
+    }
+    document.getElementById("helpBody").innerHTML =
+      '<p class="goals-intro">Time Tracker helps you plan your day, log what you actually did, and see where your time goes. Everything syncs between your devices.</p>' +
+      sec("house", "Home — your daily planner", [
+        "Lay out the day as rows: a <b>time</b>, a <b>task</b> and a <b>category</b>. Tap any row to fill it in.",
+        "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
+        "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
+        "Tick <b>✓</b> when a task is done. That also logs it for real, with the time it actually took.",
+        "Drag the grip handle to reorder. Use <b>→</b> to push a task into tomorrow's plan.",
+        "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
+        "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
+        "<b>Undo</b> reverts your last 5 changes.",
+        "The pulse cards (side panel on desktop, button on mobile) compare today so far against yesterday and your recent average for Work, Upskilling, Venture and Career."
+      ]) +
+      sec("bar-chart-2", "Overview", [
+        "A breakdown of any day: how much time each category took, with your goals alongside.",
+        "Tick <b>Show scheduled duration</b> to see the whole plan instead of what's been logged.",
+        "<b>Copy report</b> and <b>Download CSV</b> export the day."
+      ]) +
+      sec("brain", "ABC", [
+        "A thought record for tough tasks: <b>A</b> the task, <b>B</b> your thoughts about it, <b>C</b> what happened as a result."
+      ]) +
+      sec("menu", "Menu", [
+        "<b>Categories</b> — define the tasks under each category. This powers the suggestions when you type a task.",
+        "<b>Compare</b> — pick two dates and up to 3 categories to compare hour by hour.",
+        "<b>Goals</b> — a daily target time for each category.",
+        "<b>Tasks</b> — a default duration for a task (it fills in automatically) and an optional daily budget.",
+        "<b>Quick-pick chips</b> — reorder or hide the one-tap task and category buttons.",
+        "<b>Category trend</b> — one category's daily total over a date range.",
+        "<b>Schedule</b> — a simpler fixed plan of 30 rows.",
+        "<b>Install app</b> — add Time Tracker to your phone's home screen."
+      ]) +
+      sec("refresh-cw", "Sync, backup and offline", [
+        "The pill at the top shows sync status. Tap it to paste your GitHub token (once per device). Your data is stored in a private Gist on your own GitHub account.",
+        "The cloud icon at the top right opens <b>Backup / restore</b> so you can save your data as a file or restore it.",
+        "The installed app works offline and syncs again when you're back online. If an <b>Update available</b> button appears, tap it to load the latest version."
+      ]);
+  }
+
   // ---------- quick-pick chips page: reorder / remove the log form's chips ----------
   function renderChipsPage() {
     document.getElementById("pageTitle").textContent = "Quick-pick chips";
@@ -2510,7 +2570,7 @@
     var taskNames = orderedNames(visibleNames("tasks", allTaskNames()), state.chipOrder.tasks, taskCounts());
     var catNames = orderedNames(visibleNames("categories", manageableCategories()), state.chipOrder.categories, categoryCounts());
     box.innerHTML =
-      '<p class="goals-intro">Drag the handle on the left to set the order these show up on the log form — most-used-first until you rearrange. Remove one you don’t want; it comes back on its own the next time you log or add it again.</p>' +
+      '<p class="goals-intro">Drag the handle on the left to set the order these show up when adding a task — most-used-first until you rearrange. Remove one you don’t want; it comes back on its own the next time you log or add it again.</p>' +
       section("tasks", "Task chips", "Shown above the Tasks field.", taskNames) +
       section("categories", "Category chips", "Shown above the Category field.", catNames);
   }
@@ -3094,7 +3154,7 @@
       '<div style="margin:-0.3rem 0 0.8rem;"><button type="button" class="btn btn-ghost btn-small" id="sbUndoBtn"' +
         (scheduleBetaUndoStack.length ? "" : " disabled") + ' title="Undo the last change (up to ' + SB_UNDO_MAX + ' steps)">' +
         '<i data-lucide="undo-2"></i>Undo' + (scheduleBetaUndoStack.length ? " (" + scheduleBetaUndoStack.length + ")" : "") + "</button></div>" +
-      '<p class="goals-intro">A trial: tap any row to log a task the same way you do on Home — time (with Now / step-back), task and category with your usual chips and suggestions — but laid out ahead of time like Schedule, with the same Plan → Actual tracking, insert/delete, and done check. Drag <i data-lucide="grip-vertical"></i> to reorder tasks — times re-chain from the first one, each starting right as the one before it ends. Didn’t get to something? <i data-lucide="arrow-right"></i> pushes it into tomorrow’s plan. Use the arrows above to flip between days — each day keeps its own plan. Laying out the plan itself is standalone and never touches your real tracked entries — but marking a row <i data-lucide="check"></i> done on time also logs it for real, with that day’s date and however long it actually took, same as typing it into Home.</p>' +
+      '<p class="goals-intro">Tap any row to set its time (with Now / step-back), task and category, with your usual chips and suggestions — laid out ahead of time, with the Plan → Actual tracking, insert/delete, and done check. Drag <i data-lucide="grip-vertical"></i> to reorder tasks — times re-chain from the first one, each starting right as the one before it ends. Didn’t get to something? <i data-lucide="arrow-right"></i> pushes it into tomorrow’s plan. Use the arrows above to flip between days — each day keeps its own plan. Laying out the plan itself is standalone and never touches your real tracked entries — but marking a row <i data-lucide="check"></i> done on time also logs it for real, with that day’s date and however long it actually took, same as typing it into Home.</p>' +
       '<div class="time-wrap" style="margin-bottom:0.9rem;">' +
         '<div style="position:relative;flex:1;min-width:0;">' +
           '<input type="text" id="sbLaterInput" placeholder="Add a task for later — no time needed" autocomplete="off" aria-label="Add a task for later">' +
