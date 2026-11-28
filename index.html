@@ -3132,10 +3132,6 @@
     var pick = function (pred) { return rows.map(function (r, i) { return pred(r) ? rowHtml(r, i) : ""; }).join(""); };
     var hasLater = rows.some(function (r) { return !r.time && r.text; });
     box.innerHTML =
-      '<div class="schedule-head">' +
-        '<span class="sp-time"></span><span class="sp-text"></span>' +
-        '<span class="sp-dur">Plan → Actual</span>' +
-      "</div>" +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
       // just one "Tap to add a task" row, between the timeline and Later —
       // more blank slots exist behind it, but there's no reason to show them all
@@ -3159,8 +3155,7 @@
         "</div>" +
         '<button type="button" class="btn btn-ghost btn-small" id="sbLaterAddBtn"><i data-lucide="plus"></i>Later</button>' +
       "</div>" +
-      (hasLater ? '<p class="goals-intro" style="margin:1.1rem 0 0.4rem;"><b>Later</b> — no time yet. Type a time to slot a task into the timeline, or drag it up into it.</p>' +
-        '<div class="schedule-rows sb-later">' + pick(function (r) { return !r.time && r.text; }) + "</div>" : "");
+      (hasLater ? '<div class="schedule-rows sb-later" style="margin-top:1rem;">' + pick(function (r) { return !r.time && r.text; }) + "</div>" : "");
 
     // saved-task suggestions on the Later field: picking one fills the task
     // and selects its saved category
