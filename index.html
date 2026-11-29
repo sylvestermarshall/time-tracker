@@ -408,12 +408,7 @@
   .sb-more-item.danger { color: var(--danger); }
   .sb-more-item.danger:hover, .sb-more-item.danger:active { background: var(--danger-soft); color: var(--danger); }
   .sb-row-line .schedulebeta-summary { flex: 1 1 auto; min-width: 0; }
-  .sb-cat-total {
-    flex: 1 0 100%; display: flex; align-items: center; gap: 0.5rem; padding-top: 0.15rem;
-    font-size: 0.8rem; color: var(--ink-faint);
-  }
-  .sb-cat-total b { font-family: "JetBrains Mono", monospace; font-weight: 600; color: var(--ink-soft); }
-  .sb-cat-total b.done { color: var(--accent); }
+  .sb-dur-line { flex: 1 0 100%; display: flex; align-items: center; padding-top: 0.15rem; }
   .schedulebeta-summary.empty { background: transparent; box-shadow: none; border: 1px dashed var(--line); }
   .schedulebeta-summary-time {
     flex: 0 0 4.4rem; width: 4.4rem; text-align: center;
@@ -3087,18 +3082,6 @@
     var rel = relLabel(dayK);
     var nice = keyToDate(dayK).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
     var dateLabelHtml = escapeHtml(nice) + (rel ? ' <span class="rel">' + escapeHtml(rel) + "</span>" : "");
-    // per-category day totals: what's scheduled (each row's live length,
-    // falling back to its plan when there's no next row to measure against)
-    // vs how much of that is ticked done
-    var catTotals = {};
-    rows.forEach(function (r, j) {
-      if (!r.time || !r.category) return;
-      var m = scheduleLiveDurationMin(rows, j);
-      if (m == null) m = r.plannedMin || 0;
-      var ct = catTotals[r.category] || (catTotals[r.category] = { sched: 0, done: 0 });
-      ct.sched += m;
-      if (r.done === "yes") ct.done += m;
-    });
     var rowHtml = function (row, i) {
         if (scheduleBetaExpandedIdx === i) return scheduleBetaEditFormHtml(row, i);
         var used = !!(row.time || row.text);
@@ -3111,7 +3094,6 @@
             '<span class="schedulebeta-summary-time">' + (row.time ? escapeHtml(row.time) : "--:--") + "</span>" +
             '<span class="schedulebeta-summary-text">' + (row.text ? escapeHtml(row.text) : "Tap to add a task") + "</span>" +
             (row.category ? '<span class="schedulebeta-cat">' + escapeHtml(row.category) + "</span>" : "") +
-            scheduleBetaDurGroupHtml(row, i, scheduleLiveDurationMin(rows, i)) +
             (used ? '<div class="schedule-row-actions">' +
               '<div class="sb-more-wrap">' +
                 '<button type="button" class="schedule-icon-btn" data-act="schedulebeta-more" data-idx="' + i + '" ' +
@@ -3129,10 +3111,10 @@
                 'data-act="schedulebeta-done-yes" data-idx="' + i + '" aria-label="Mark row ' + (i + 1) + ' done on time" ' +
                 'title="Done on time"><i data-lucide="check"></i></button>') +
             "</div>" : "") +
-            (used && !untimed && catTotals[row.category] ?
-              '<div class="sb-cat-total">' + escapeHtml(row.category) + ' today: scheduled <b>' + fmtMins(catTotals[row.category].sched) +
-                '</b> · done <b' + (catTotals[row.category].done === catTotals[row.category].sched ? ' class="done"' : "") + ">" +
-                fmtMins(catTotals[row.category].done) + "</b></div>" : "") +
+            (used ? (function () {
+              var g = scheduleBetaDurGroupHtml(row, i, scheduleLiveDurationMin(rows, i));
+              return g ? '<div class="sb-dur-line">' + g + "</div>" : "";
+            })() : "") +
           "</div>" +
           "</div>" +
           (scheduleBetaInsertAfter === i ? scheduleBetaInsertFormHtml(i) : "") +
