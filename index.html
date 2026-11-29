@@ -265,7 +265,7 @@
   /* touch-action: none keeps the browser from hijacking the gesture as a page
      scroll the instant a finger lands on the handle, so pointermove reorder
      logic gets every move event */
-  .chip-drag, .schedulebeta-drag { touch-action: none; }
+  .chip-drag { touch-action: none; }
   .goal-cat { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.6rem; font-weight: 700; }
   .goal-cat-name { min-width: 0; overflow-wrap: break-word; }
   .goal-row .goal-input {
@@ -423,7 +423,11 @@
   .schedulebeta-summary.empty .schedulebeta-summary-text { color: var(--ink-faint); font-style: italic; }
   .schedulebeta-edit { margin-bottom: 0; }
   .sb-extras-label { margin: 1.6rem 0 0.7rem; padding-top: 0.9rem; border-top: 1px solid var(--line-soft); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
-  .schedule-row-wrap.dragging { opacity: 0.35; }
+  .schedule-row-wrap.dragging { opacity: 0.75; transform: scale(1.015); filter: drop-shadow(0 6px 14px rgba(0,0,0,0.22)); position: relative; z-index: 5; }
+  /* rows are dragged by the card itself (hold on touch, drag on mouse) — no text
+     selection or iOS callout while pressing */
+  .schedulebeta-summary:not(.empty) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  @media (hover: hover) { .schedulebeta-summary:not(.empty) { cursor: grab; } }
 
   /* ---------- category pulse cards (Overview) ---------- */
   .wp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
@@ -875,6 +879,7 @@
   // drag-to-reorder state for Schedule Beta's rows (see the pointer-events
   // wiring near the bottom, same approach as the Chips page's drag reorder)
   var scheduleBetaDragEl = null, scheduleBetaDragPointerId = null;
+  var scheduleBetaSuppressClickUntil = 0; // swallow the click a finished drag would otherwise fire
   // last category picked in the quick-add "Later" box, so a run of tasks keeps it
   // which day's schedule Schedule Beta is currently showing — independent
   // of Home/Day's own viewDate, since you might be reviewing yesterday's
@@ -2459,7 +2464,7 @@
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
         "Tick <b>✓</b> when a task is done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
-        "Drag the grip handle to reorder. Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
+        "Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
         "<b>Undo</b> reverts your last 5 changes."
@@ -2975,7 +2980,6 @@
           '<div class="sb-row-line">' +
           '<div class="schedulebeta-summary' + (used ? "" : " empty") + '"' + (untimed ? " data-untimed" : "") + ' data-idx="' + i + '" role="button" tabindex="0" ' +
             'aria-label="Row ' + (i + 1) + (used ? ", edit" : ", tap to add a task") + '">' +
-            (used ? '<button type="button" class="goal-move schedulebeta-drag" aria-label="Drag to reorder" title="Drag to reorder"><i data-lucide="grip-vertical"></i></button>' : "") +
             '<span class="schedulebeta-summary-time">' + (row.time ? escapeHtml(row.time) : "--:--") + "</span>" +
             '<span class="schedulebeta-summary-text">' + (row.text ? escapeHtml(row.text) : "Tap to add a task") + "</span>" +
             (row.category ? '<span class="schedulebeta-cat">' + escapeHtml(row.category) + "</span>" : "") +
@@ -4408,7 +4412,7 @@
     // the drag handle's own pointerdown/up already drive the reorder; a
     // plain click on it (e.g. a tap with no movement) shouldn't also expand
     // the row for editing
-    if (ev.target.closest(".schedulebeta-drag")) return;
+    if (Date.now() < scheduleBetaSuppressClickUntil) return;
     // the per-row "more" menu: ⋯ toggles it; a tap on a menu item closes it
     // and then runs that item's action below; any other tap just closes it
     var moreBtn = ev.target.closest('[data-act="schedulebeta-more"]');
@@ -4617,23 +4621,68 @@
   });
 
   // ---------- schedule beta: drag reorder ----------
-  // same pointer-events approach as the Chips page's drag reorder (not HTML5
-  // dragstart/dragover, which touchscreens don't fire) — grab the handle,
-  // drag the row's DOM node around purely visually, and only touch state on
-  // release, when the final on-screen order gets read back and committed
+  // Trello-style: press on a card and drag it up or down. With a mouse the
+  // drag starts as soon as you move a few pixels; on touch you press and hold
+  // for a moment first (so a normal swipe still scrolls the page). The row's
+  // DOM node is moved around live; state is only touched on release, when
+  // the final on-screen order gets read back and committed. Pointer
+  // events (not HTML5 dragstart/dragover, which touchscreens don't fire).
+  var sbPress = null; // { row, id, x, y, touch, timer, active }
+  function sbBeginDrag() {
+    if (!sbPress || sbPress.active) return;
+    sbPress.active = true;
+    scheduleBetaDragEl = sbPress.row;
+    scheduleBetaDragPointerId = sbPress.id;
+    sbPress.row.classList.add("dragging");
+    if (scheduleBetaMenuIdx !== -1) {
+      scheduleBetaMenuIdx = -1;
+      var om = scheduleBetaList.querySelector(".sb-more-menu"); if (om) om.remove();
+    }
+  }
+  function sbCleanup() {
+    if (sbPress && sbPress.timer) clearTimeout(sbPress.timer);
+    sbPress = null;
+    document.removeEventListener("pointermove", sbMove);
+    document.removeEventListener("pointerup", sbEnd);
+    document.removeEventListener("pointercancel", sbEnd);
+  }
   scheduleBetaList.addEventListener("pointerdown", function (ev) {
-    var handle = ev.target.closest(".schedulebeta-drag");
-    if (!handle) return;
-    var row = handle.closest(".schedule-row-wrap");
+    if (sbPress) return;
+    if (ev.pointerType === "mouse" && ev.button !== 0) return;
+    var sum = ev.target.closest(".schedulebeta-summary:not(.empty)");
+    if (!sum || ev.target.closest("button, a, input, select, textarea, .sb-more-menu")) return;
+    var row = sum.closest(".schedule-row-wrap");
     if (!row) return;
-    scheduleBetaDragEl = row;
-    scheduleBetaDragPointerId = ev.pointerId;
-    row.classList.add("dragging");
-    try { handle.setPointerCapture(ev.pointerId); } catch (e) {}
-    ev.preventDefault();
+    sbPress = { row: row, id: ev.pointerId, x: ev.clientX, y: ev.clientY, touch: ev.pointerType !== "mouse", timer: null, active: false };
+    if (sbPress.touch) {
+      sbPress.timer = setTimeout(function () {
+        sbBeginDrag();
+        if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+      }, 280);
+    }
+    document.addEventListener("pointermove", sbMove);
+    document.addEventListener("pointerup", sbEnd);
+    document.addEventListener("pointercancel", sbEnd);
   });
-  scheduleBetaList.addEventListener("pointermove", function (ev) {
-    if (!scheduleBetaDragEl || ev.pointerId !== scheduleBetaDragPointerId) return;
+  // once a touch drag is live, stop the page from scrolling under the finger
+  document.addEventListener("touchmove", function (ev) {
+    if (sbPress && sbPress.active && ev.cancelable) ev.preventDefault();
+  }, { passive: false });
+  scheduleBetaList.addEventListener("contextmenu", function (ev) {
+    if (sbPress && ev.target.closest(".schedulebeta-summary")) ev.preventDefault();
+  });
+  function sbMove(ev) {
+    if (!sbPress || ev.pointerId !== sbPress.id) return;
+    if (!sbPress.active) {
+      var moved = Math.hypot(ev.clientX - sbPress.x, ev.clientY - sbPress.y);
+      if (sbPress.touch) {
+        // moved before the hold finished: that's a scroll, not a drag
+        if (moved > 8) sbCleanup();
+        return;
+      }
+      if (moved < 5) return;
+      sbBeginDrag();
+    }
     ev.preventDefault();
     var overEl = document.elementFromPoint(ev.clientX, ev.clientY);
     overEl = overEl && overEl.closest(".schedule-row-wrap");
@@ -4646,11 +4695,14 @@
     var rect = overEl.getBoundingClientRect();
     var before = ev.clientY < rect.top + rect.height / 2;
     rowsList.insertBefore(scheduleBetaDragEl, before ? overEl : overEl.nextSibling);
-  });
-  function endScheduleBetaDrag(ev) {
-    if (!scheduleBetaDragEl || ev.pointerId !== scheduleBetaDragPointerId) return;
+  }
+  function sbEnd(ev) {
+    if (!sbPress || ev.pointerId !== sbPress.id) return;
+    var wasActive = sbPress.active;
+    sbCleanup();
+    if (!wasActive || !scheduleBetaDragEl) return;
+    scheduleBetaSuppressClickUntil = Date.now() + 400;
     scheduleBetaDragEl.classList.remove("dragging");
-    var rowsList = scheduleBetaDragEl.parentNode;
     var newOrderIdx = Array.prototype.map.call(
       scheduleBetaList.querySelectorAll(".sb-timed .schedulebeta-summary:not(.empty), .sb-later .schedulebeta-summary:not(.empty)"),
       function (el) { return +el.dataset.idx; }
@@ -4671,8 +4723,6 @@
     }
     reorderScheduleBeta(newOrderIdx);
   }
-  scheduleBetaList.addEventListener("pointerup", endScheduleBetaDrag);
-  scheduleBetaList.addEventListener("pointercancel", endScheduleBetaDrag);
 
   function updateTabbar() {
     // Goals/Tasks/Categories/Compare/Chips/Trend/Day have no tab of their own —
