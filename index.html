@@ -396,7 +396,7 @@
   .sb-row-line { display: flex; align-items: stretch; gap: 0.4rem; }
   .sb-more-wrap { position: relative; }
   .sb-more-menu {
-    position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 11rem;
+    position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; min-width: 11rem; max-width: calc(100vw - 1rem);
     background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-control);
     box-shadow: var(--shadow-soft); padding: 0.25rem; display: flex; flex-direction: column;
   }
@@ -2942,6 +2942,23 @@
       fillScheduleBetaDefaultDur(editBox, prefix, name, cat || catEl.value);
     }, function () { catEl.focus(); });
   }
+  // keeps the open ⋯ menu on screen: it opens under its button, then slides
+  // sideways if it would spill past either edge, and flips above the button
+  // if there isn't room below (the bottom tab bar takes ~4.5rem)
+  function positionRowMenu() {
+    var menu = document.querySelector("#scheduleBetaList .sb-more-menu");
+    if (!menu) return;
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight, m = 8;
+    var r = menu.getBoundingClientRect();
+    var shift = 0;
+    if (r.right > vw - m) shift = vw - m - r.right;
+    if (r.left + shift < m) shift = m - r.left;
+    if (shift) menu.style.left = shift + "px";
+    var wrap = menu.parentNode.getBoundingClientRect();
+    if (r.bottom > vh - 80 && wrap.top - r.height - 4 > m) {
+      menu.style.top = "auto"; menu.style.bottom = "calc(100% + 4px)";
+    }
+  }
   function renderScheduleBetaPage() {
     document.getElementById("pageTitle").textContent = "Time Tracker";
     var box = document.getElementById("scheduleBetaList");
@@ -3024,6 +3041,8 @@
         '<button type="button" class="btn btn-ghost btn-small" id="sbLaterAddBtn"><i data-lucide="plus"></i>Later</button>' +
       "</div>" +
       (hasLater ? '<div class="schedule-rows sb-later" style="margin-top:1rem;">' + pick(function (r) { return !r.time && r.text; }) + "</div>" : "");
+
+    positionRowMenu();
 
     // saved-task suggestions on the Later field: picking one fills the task
     // and selects its saved category
