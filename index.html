@@ -421,6 +421,7 @@
   .sb-dur { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--ink-soft); white-space: nowrap;
     background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: var(--radius-control); padding: 0.4rem 0.7rem; }
   .sb-dur .sep { opacity: 0.6; }
+  .sb-dur { -webkit-user-select: none; user-select: none; cursor: default; }
   .sb-dur-line { flex: 1 0 100%; display: flex; align-items: center; padding-top: 0.15rem; }
   .schedulebeta-summary.empty { background: transparent; box-shadow: none; border: 1px dashed var(--line); }
   .schedulebeta-summary-time {
@@ -888,6 +889,7 @@
   // drag-to-reorder state for Schedule Beta's rows (see the pointer-events
   // wiring near the bottom, same approach as the Chips page's drag reorder)
   var scheduleBetaDragEl = null, scheduleBetaDragPointerId = null;
+  var scheduleBetaDurTap = { idx: -1, t: 0 }; // last tap on a duration box, for double-tap reset
   var scheduleBetaSuppressClickUntil = 0; // swallow the click a finished drag would otherwise fire
   // last category picked in the quick-add "Later" box, so a run of tasks keeps it
   // which day's schedule Schedule Beta is currently showing — independent
@@ -2473,7 +2475,7 @@
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
         "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
-        "Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
+        "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
         "<b>Undo</b> reverts your last 5 changes."
@@ -2813,29 +2815,22 @@
     return diff;
   }
   // ---------- schedule beta page: home-style logging + schedule's planning ----------
-  // the duration badge plus a reset button, pointed at scheduleBeta's own reset act
   // Home's readout: just the duration while it matches the plan; "plan → now"
-  // (same weight and colour, no extras) once it has changed
-  function scheduleBetaDurHtml(row, liveMin) {
+  // (same weight and colour, no extras) once it has changed. Double-tap it to
+  // reset the plan to match (see the click handler) — no separate button.
+  function scheduleBetaDurHtml(row, i, liveMin) {
     var planned = row.plannedMin;
     if (planned == null && liveMin == null) return "";
     var html;
     if (liveMin == null) html = "<span>" + fmtMins(planned) + "</span>";
     else if (planned == null || planned === liveMin) html = "<span>" + fmtMins(liveMin) + "</span>";
     else html = "<span>" + fmtMins(planned) + '</span><span class="sep">→</span><span>' + fmtMins(liveMin) + "</span>";
-    return '<div class="sb-dur">' + html + "</div>";
+    var changed = liveMin != null && planned != null && planned !== liveMin;
+    return '<div class="sb-dur" data-act="schedulebeta-reset-plan" data-idx="' + i + '"' +
+      (changed ? ' title="Double-tap to reset the plan to match"' : "") + ">" + html + "</div>";
   }
   function scheduleBetaDurGroupHtml(row, i, liveMin) {
-    var durHtml = scheduleBetaDurHtml(row, liveMin);
-    if (!durHtml) return "";
-    var reset = "";
-    if (liveMin != null) {
-      var mismatch = row.plannedMin != null && liveMin !== row.plannedMin;
-      reset = '<button type="button" class="schedule-icon-btn' + (mismatch ? "" : " muted") + '" data-act="schedulebeta-reset-plan" data-idx="' + i + '" ' +
-        'aria-label="Reset planned duration to match actual" ' +
-        'title="Just replanning, not an overrun? Reset Plan to match Actual"><i data-lucide="rotate-ccw"></i></button>';
-    }
-    return '<div class="schedule-dur-group">' + durHtml + reset + "</div>";
+    return scheduleBetaDurHtml(row, i, liveMin);
   }
   // the shared field markup for both of Schedule Beta's forms (the per-row
   // edit form and the mid-list insert form) — time + Now/ago, an optional
@@ -4474,7 +4469,16 @@
     var doneNoBtn = ev.target.closest('[data-act="schedulebeta-done-no"]');
     if (doneNoBtn) { setScheduleBetaDone(+doneNoBtn.dataset.idx, "no"); return; }
     var resetPlanBtn = ev.target.closest('[data-act="schedulebeta-reset-plan"]');
-    if (resetPlanBtn) { resetScheduleBetaPlan(+resetPlanBtn.dataset.idx); return; }
+    if (resetPlanBtn) {
+      // double-tap (two taps within 400ms) on the duration box resets the plan;
+      // a single tap does nothing, so it never opens the row's editor
+      var ri = +resetPlanBtn.dataset.idx, tapT = Date.now();
+      if (scheduleBetaDurTap.idx === ri && tapT - scheduleBetaDurTap.t < 400) {
+        scheduleBetaDurTap = { idx: -1, t: 0 };
+        resetScheduleBetaPlan(ri);
+      } else scheduleBetaDurTap = { idx: ri, t: tapT };
+      return;
+    }
     var insBtn = ev.target.closest('[data-act="schedulebeta-insert"]');
     if (insBtn) {
       // only one of the two forms is ever open at once — opening this one
