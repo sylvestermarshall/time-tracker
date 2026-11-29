@@ -382,11 +382,6 @@
      the full home-style log form in place (time/task/category + chips +
      autocomplete) — everything else (dur/icon styles) is shared with
      Schedule above ---------- */
-  .schedulebeta-cat {
-    flex: 0 0 auto; font-size: 0.72rem; font-weight: 600; color: var(--ink-faint);
-    background: var(--line-soft); border-radius: var(--radius-pill);
-    padding: 0.3rem 0.6rem; white-space: nowrap;
-  }
   .schedulebeta-summary {
     display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
     padding: 0.6rem 0.75rem; border-radius: var(--radius-control);
@@ -2982,7 +2977,6 @@
             'aria-label="Row ' + (i + 1) + (used ? ", edit" : ", tap to add a task") + '">' +
             '<span class="schedulebeta-summary-time">' + (row.time ? escapeHtml(row.time) : "--:--") + "</span>" +
             '<span class="schedulebeta-summary-text">' + (row.text ? escapeHtml(row.text) : "Tap to add a task") + "</span>" +
-            (row.category ? '<span class="schedulebeta-cat">' + escapeHtml(row.category) + "</span>" : "") +
             (used ? '<div class="schedule-row-actions">' +
               '<div class="sb-more-wrap">' +
                 '<button type="button" class="schedule-icon-btn" data-act="schedulebeta-more" data-idx="' + i + '" ' +
