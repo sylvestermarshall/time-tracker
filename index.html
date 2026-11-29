@@ -394,17 +394,20 @@
   }
   /* the card plus a tall tap-strip to its right for "insert a task after" */
   .sb-row-line { display: flex; align-items: stretch; gap: 0.4rem; }
-  .sb-side-col { flex: 0 0 3.8rem; display: flex; flex-direction: column; gap: 0.3rem; }
-  .sb-side-col .sb-insert-side { flex: 1 1 0; }
-  .sb-row-line .schedulebeta-summary { flex: 1 1 auto; min-width: 0; }
-  .sb-insert-side {
-    flex: 0 0 3.8rem; display: flex; align-items: center; justify-content: center;
-    background: var(--accent-soft); color: var(--accent); cursor: pointer;
-    border: 1px solid var(--accent-soft-line); border-radius: var(--radius-control);
+  .sb-more-wrap { position: relative; }
+  .sb-more-menu {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 11rem;
+    background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-control);
+    box-shadow: var(--shadow-soft); padding: 0.25rem; display: flex; flex-direction: column;
   }
-  .sb-insert-side.eat { background: transparent; border-style: dashed; }
-  .sb-insert-side svg { width: 1.5rem; height: 1.5rem; stroke-width: 2.5; }
-  .sb-insert-side:active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .sb-more-item {
+    border: 0; background: transparent; font: inherit; font-size: 0.9rem; color: var(--ink);
+    text-align: left; padding: 0.6rem 0.75rem; border-radius: 0.5rem; cursor: pointer;
+  }
+  .sb-more-item:hover, .sb-more-item:active { background: var(--accent-soft); color: var(--accent); }
+  .sb-more-item.danger { color: var(--danger); }
+  .sb-more-item.danger:hover, .sb-more-item.danger:active { background: var(--danger-soft); color: var(--danger); }
+  .sb-row-line .schedulebeta-summary { flex: 1 1 auto; min-width: 0; }
   .sb-cat-total {
     flex: 1 0 100%; display: flex; align-items: center; gap: 0.5rem; padding-top: 0.15rem;
     font-size: 0.8rem; color: var(--ink-faint);
@@ -871,6 +874,8 @@
   var scheduleBetaExpandedIdx = -1;
   // completed (ticked) tasks are tucked away until asked for; resets each time Home opens
   var scheduleBetaShowDone = false;
+  // which row's "more" menu (delete / push / insert / split) is open, or -1
+  var scheduleBetaMenuIdx = -1;
   // "1 min ago" step counter for whichever Schedule Beta row's edit form is
   // open, same cycling behavior as the home log form's agoN
   var scheduleBetaAgoN = 0;
@@ -2138,12 +2143,12 @@
     } else if (h === "day" || h.indexOf("day/") === 0) {
       // old "all entries" page is gone — a day link opens that day in the planner
       route = "schedulebeta";
-      scheduleBetaShowDone = false;
+      scheduleBetaShowDone = false; scheduleBetaMenuIdx = -1;
       scheduleBetaViewDate = datedFrom("day");
     } else {
       // Home is the planner (formerly Schedule Beta), always opening on today
       route = "schedulebeta";
-      scheduleBetaShowDone = false;
+      scheduleBetaShowDone = false; scheduleBetaMenuIdx = -1;
       scheduleBetaViewDate = todayKey();
     }
     var isHome = route === "schedulebeta" && !h, isGoals = route === "goals", isOverview = route === "overview";
@@ -2507,7 +2512,7 @@
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
         "Tick <b>✓</b> when a task is done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
-        "Drag the grip handle to reorder. Use <b>→</b> to push a task into tomorrow's plan.",
+        "Drag the grip handle to reorder. Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
         "<b>Undo</b> reverts your last 5 changes."
@@ -3108,12 +3113,17 @@
             (row.category ? '<span class="schedulebeta-cat">' + escapeHtml(row.category) + "</span>" : "") +
             scheduleBetaDurGroupHtml(row, i, scheduleLiveDurationMin(rows, i)) +
             (used ? '<div class="schedule-row-actions">' +
-              (row.done !== "yes" ?
-                '<button type="button" class="schedule-icon-btn" data-act="schedulebeta-push-tomorrow" data-idx="' + i + '" ' +
-                  'aria-label="Push row ' + (i + 1) + ' to tomorrow" title="Didn’t get to it — push to tomorrow"><i data-lucide="arrow-right"></i></button>'
-                : "") +
-              '<button type="button" class="schedule-icon-btn danger" data-act="schedulebeta-delete" data-idx="' + i + '" ' +
-                'aria-label="Delete row ' + (i + 1) + '" title="Delete task"><i data-lucide="trash-2"></i></button>' +
+              '<div class="sb-more-wrap">' +
+                '<button type="button" class="schedule-icon-btn" data-act="schedulebeta-more" data-idx="' + i + '" ' +
+                  'aria-label="More options for row ' + (i + 1) + '" aria-expanded="' + (scheduleBetaMenuIdx === i) + '" title="More"><i data-lucide="ellipsis"></i></button>' +
+                (scheduleBetaMenuIdx === i ? '<div class="sb-more-menu" role="menu">' +
+                  (row.done !== "yes" ? '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-push-tomorrow" data-idx="' + i + '">Push to tomorrow</button>' : "") +
+                  (untimed ? "" : '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert" data-idx="' + i + '">Insert task after</button>') +
+                  (!untimed && rows[i + 1] && rows[i + 1].time ?
+                    '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert-eat" data-idx="' + i + '">Split next task</button>' : "") +
+                  '<button type="button" role="menuitem" class="sb-more-item danger" data-act="schedulebeta-delete" data-idx="' + i + '">Delete</button>' +
+                "</div>" : "") +
+              "</div>" +
               (untimed ? "" :
               '<button type="button" class="schedule-icon-btn check' + (row.done === "yes" ? " active" : "") + '" ' +
                 'data-act="schedulebeta-done-yes" data-idx="' + i + '" aria-label="Mark row ' + (i + 1) + ' done on time" ' +
@@ -3124,13 +3134,6 @@
                 '</b> · done <b' + (catTotals[row.category].done === catTotals[row.category].sched ? ' class="done"' : "") + ">" +
                 fmtMins(catTotals[row.category].done) + "</b></div>" : "") +
           "</div>" +
-          (used && !untimed ? '<div class="sb-side-col">' +
-            '<button type="button" class="sb-insert-side" data-act="schedulebeta-insert" data-idx="' + i + '" ' +
-              'aria-label="Insert task after row ' + (i + 1) + '" title="Insert task after"><i data-lucide="plus"></i></button>' +
-            (rows[i + 1] && rows[i + 1].time ?
-              '<button type="button" class="sb-insert-side eat" data-act="schedulebeta-insert-eat" data-idx="' + i + '" ' +
-                'aria-label="Add a task carved out of the next task" title="Add a task that eats into the next one"><i data-lucide="scissors"></i></button>' : "") +
-            "</div>" : "") +
           "</div>" +
           (scheduleBetaInsertAfter === i ? scheduleBetaInsertFormHtml(i) : "") +
         "</div>";
@@ -4746,6 +4749,21 @@
     // plain click on it (e.g. a tap with no movement) shouldn't also expand
     // the row for editing
     if (ev.target.closest(".schedulebeta-drag")) return;
+    // the per-row "more" menu: ⋯ toggles it; a tap on a menu item closes it
+    // and then runs that item's action below; any other tap just closes it
+    var moreBtn = ev.target.closest('[data-act="schedulebeta-more"]');
+    if (moreBtn) {
+      var mi = +moreBtn.dataset.idx;
+      scheduleBetaMenuIdx = scheduleBetaMenuIdx === mi ? -1 : mi;
+      render();
+      return;
+    }
+    if (ev.target.closest(".sb-more-menu") && !ev.target.closest("[data-act]")) return;
+    if (scheduleBetaMenuIdx !== -1) {
+      scheduleBetaMenuIdx = -1;
+      var openMenu = scheduleBetaList.querySelector(".sb-more-menu");
+      if (openMenu) openMenu.remove();
+    }
     if (ev.target.closest("#sbUndoBtn")) { undoScheduleBeta(); return; }
     if (ev.target.closest("#sbDayPrev")) {
       scheduleBetaViewDate = dateKey(new Date(keyToDate(scheduleBetaViewDate).getTime() - 86400000));
