@@ -821,7 +821,6 @@
   var STORAGE_KEY = "time-tracker-data";
   var TOKEN_KEY = "time-tracker-gh-token";
   var GIST_ID_KEY = "time-tracker-gist-id";
-  var SCHEDULE_SIZE = 30;
   // Schedule Beta starts bigger and grows on demand (a blank slot is always
   // kept at the end) — the main Schedule page above stays fixed at 30
   var SCHEDULE_BETA_MIN_SIZE = 100;
@@ -1052,50 +1051,8 @@
       deletedTaskDefaultDur: {}, taskDefaultDurRevivals: {},
       focusSwitches: [],
       abcNotes: [], deletedAbc: {},
-      schedule: emptySchedule(),
       scheduleBetaByDate: normalizeScheduleBetaByDate({}, null)
     };
-  }
-
-  // a fixed 30-row time+word plan (Menu > Schedule) — unlike entries/abcNotes
-  // this is positional, not id-based: row i is always row i, so merging is a
-  // plain per-index "later updatedAt wins" rather than a union
-  function emptySchedule() {
-    var out = [];
-    for (var i = 0; i < SCHEDULE_SIZE; i++) out.push({ time: "", text: "", plannedMin: null, done: "", updatedAt: new Date(0).toISOString() });
-    return out;
-  }
-  function normalizeSchedule(raw) {
-    var arr = Array.isArray(raw) ? raw : [];
-    var out = [];
-    for (var i = 0; i < SCHEDULE_SIZE; i++) {
-      var r = arr[i];
-      var t = r && typeof r.time === "string" ? normTime(r.time) : "";
-      var planned = r && typeof r.plannedMin === "number" && isFinite(r.plannedMin) && r.plannedMin >= 0 ? Math.round(r.plannedMin) : null;
-      out.push({
-        time: t,
-        text: r && typeof r.text === "string" ? r.text : "",
-        // the duration this row was originally planned for, frozen the first
-        // time it becomes computable and re-frozen only when this row's own
-        // time is directly retyped — see saveScheduleBetaRow
-        plannedMin: planned,
-        // did you actually finish it on time? "" (unmarked), "yes", or "no" —
-        // same shape as abcNotes' done field
-        done: r && (r.done === "yes" || r.done === "no") ? r.done : "",
-        updatedAt: r && r.updatedAt && !isNaN(new Date(r.updatedAt)) ? new Date(r.updatedAt).toISOString() : new Date(0).toISOString()
-      });
-    }
-    return out;
-  }
-  function mergeSchedule(a, b) {
-    a = Array.isArray(a) ? a : []; b = Array.isArray(b) ? b : [];
-    var out = [];
-    for (var i = 0; i < SCHEDULE_SIZE; i++) {
-      var ra = a[i] || { time: "", text: "", plannedMin: null, done: "", updatedAt: new Date(0).toISOString() };
-      var rb = b[i] || { time: "", text: "", plannedMin: null, done: "", updatedAt: new Date(0).toISOString() };
-      out.push(new Date(ra.updatedAt) >= new Date(rb.updatedAt) ? ra : rb);
-    }
-    return out;
   }
 
   // Schedule Beta (Menu > Schedule Beta): a trial combining the home log
@@ -1411,7 +1368,6 @@
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       focusSwitches: focusSwitches,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
-      schedule: normalizeSchedule(raw.schedule),
       scheduleBetaByDate: normalizeScheduleBetaByDate(raw.scheduleBetaByDate, raw.scheduleBeta)
     };
   }
@@ -1512,7 +1468,6 @@
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       focusSwitches: focusSwitches,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
-      schedule: mergeSchedule(a.schedule, b.schedule),
       scheduleBetaByDate: mergeScheduleBetaByDate(a.scheduleBetaByDate, b.scheduleBetaByDate)
     });
   }
