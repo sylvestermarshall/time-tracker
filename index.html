@@ -395,6 +395,15 @@
   }
   /* the card plus a tall tap-strip to its right for "insert a task after" */
   .sb-row-line { display: flex; align-items: stretch; gap: 0.4rem; }
+  .sb-check-circle {
+    width: 1.7rem; height: 1.7rem; flex: 0 0 auto; padding: 0; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--ink-faint); background: transparent; color: transparent;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .sb-check-circle svg { width: 0.95rem; height: 0.95rem; stroke-width: 3; }
+  .sb-check-circle:active { border-color: var(--accent); }
+  .sb-check-circle.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .schedulebeta-summary.is-done .schedulebeta-summary-text, .schedulebeta-summary.is-done .schedulebeta-summary-time { color: var(--ink-faint); text-decoration: line-through; }
   .sb-more-wrap { position: relative; }
   .sb-more-menu {
     position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; min-width: 11rem; max-width: calc(100vw - 1rem);
@@ -2463,7 +2472,7 @@
         "Lay out the day as rows: a <b>time</b>, a <b>task</b> and a <b>category</b>. Tap any row to fill it in.",
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
-        "Tick <b>✓</b> when a task is done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
+        "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
         "Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
@@ -2972,8 +2981,11 @@
         var untimed = used && !row.time;
         return '<div class="schedule-row-wrap">' +
           '<div class="sb-row-line">' +
-          '<div class="schedulebeta-summary' + (used ? "" : " empty") + '"' + (untimed ? " data-untimed" : "") + ' data-idx="' + i + '" role="button" tabindex="0" ' +
+          '<div class="schedulebeta-summary' + (used ? "" : " empty") + (row.done === "yes" ? " is-done" : "") + '"' + (untimed ? " data-untimed" : "") + ' data-idx="' + i + '" role="button" tabindex="0" ' +
             'aria-label="Row ' + (i + 1) + (used ? ", edit" : ", tap to add a task") + '">' +
+            (used && !untimed ? '<button type="button" class="sb-check-circle' + (row.done === "yes" ? " active" : "") + '" ' +
+              'data-act="schedulebeta-done-yes" data-idx="' + i + '" role="checkbox" aria-checked="' + (row.done === "yes") + '" ' +
+              'aria-label="Mark row ' + (i + 1) + ' done"><i data-lucide="check"></i></button>' : "") +
             '<span class="schedulebeta-summary-time">' + (row.time ? escapeHtml(row.time) : "--:--") + "</span>" +
             '<span class="schedulebeta-summary-text">' + (row.text ? escapeHtml(row.text) : "Tap to add a task") + "</span>" +
             (used ? '<div class="schedule-row-actions">' +
@@ -2988,10 +3000,6 @@
                   '<button type="button" role="menuitem" class="sb-more-item danger" data-act="schedulebeta-delete" data-idx="' + i + '">Delete</button>' +
                 "</div>" : "") +
               "</div>" +
-              (untimed ? "" :
-              '<button type="button" class="schedule-icon-btn check' + (row.done === "yes" ? " active" : "") + '" ' +
-                'data-act="schedulebeta-done-yes" data-idx="' + i + '" aria-label="Mark row ' + (i + 1) + ' done on time" ' +
-                'title="Done on time"><i data-lucide="check"></i></button>') +
             "</div>" : "") +
             (used ? (function () {
               var g = scheduleBetaDurGroupHtml(row, i, scheduleLiveDurationMin(rows, i));
