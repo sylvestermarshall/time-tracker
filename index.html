@@ -405,7 +405,6 @@
   .sb-row-line .schedulebeta-summary { flex: 1 1 auto; min-width: 0; }
   .sb-dur { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--ink-soft); white-space: nowrap;
     background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: var(--radius-control); padding: 0.4rem 0.7rem; }
-  .sb-dur .live { color: var(--ink); }
   .sb-dur .sep { opacity: 0.6; }
   .sb-dur-line { flex: 1 0 100%; display: flex; align-items: center; padding-top: 0.15rem; }
   .schedulebeta-summary.empty { background: transparent; box-shadow: none; border: 1px dashed var(--line); }
@@ -2800,21 +2799,15 @@
   }
   // ---------- schedule beta page: home-style logging + schedule's planning ----------
   // the duration badge plus a reset button, pointed at scheduleBeta's own reset act
-  // Home's readout: "plan → actual (+diff)", neutral colours — actual in bold,
-  // and the difference from the plan in brackets when they disagree
+  // Home's readout: just the duration while it matches the plan; "plan → now"
+  // (same weight and colour, no extras) once it has changed
   function scheduleBetaDurHtml(row, liveMin) {
     var planned = row.plannedMin;
     if (planned == null && liveMin == null) return "";
-    var html = "";
-    if (planned != null) html += '<span class="planned">' + fmtMins(planned) + "</span>";
-    if (liveMin != null) {
-      if (planned != null) html += '<span class="sep">→</span>';
-      html += '<b class="live">' + fmtMins(liveMin) + "</b>";
-      if (planned != null && liveMin !== planned) {
-        var diff = liveMin - planned;
-        html += '<span class="diff">(' + (diff > 0 ? "+" : "−") + fmtMins(Math.abs(diff)) + ")</span>";
-      }
-    }
+    var html;
+    if (liveMin == null) html = "<span>" + fmtMins(planned) + "</span>";
+    else if (planned == null || planned === liveMin) html = "<span>" + fmtMins(liveMin) + "</span>";
+    else html = "<span>" + fmtMins(planned) + '</span><span class="sep">→</span><span>' + fmtMins(liveMin) + "</span>";
     return '<div class="sb-dur">' + html + "</div>";
   }
   function scheduleBetaDurGroupHtml(row, i, liveMin) {
