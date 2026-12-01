@@ -660,7 +660,8 @@
     animation: sbSlideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .sb-sheet .panel { border: 0; box-shadow: none; padding: 0; background: none; }
-  .sb-sheet-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.8rem; }
+  .sb-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
+  .sb-sheet-title { font-size: 1.15rem; font-weight: 700; }
   @keyframes sbSlideUp { from { transform: translateY(100%); } to { transform: none; } }
   @keyframes sbFade { from { opacity: 0; } to { opacity: 1; } }
   @media (hover: hover) and (pointer: fine) {
@@ -2895,7 +2896,7 @@
       '<div class="field">' +
         '<label class="lbl"><i data-lucide="clock"></i>Start time</label>' +
         '<div class="time-wrap">' +
-          '<input type="text" class="time-in ' + prefix + '-time" inputmode="numeric" autocomplete="off" maxlength="5" ' +
+          '<input type="text" class="time-in ' + prefix + '-time" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="5" ' +
             'placeholder="0930" aria-label="Start time, 24-hour, type four digits" value="' + escapeHtml(row.time) + '">' +
           '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-now">Now</button>' +
           '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-ago" title="Tap to step back a minute at a time">1 min ago</button>' +
@@ -2910,7 +2911,7 @@
         '<label class="lbl"><i data-lucide="zap"></i>Tasks</label>' +
         '<div class="chip-row ' + prefix + '-task-chips"></div>' +
         '<div class="input-clear-wrap">' +
-          '<input type="text" class="' + prefix + '-task" placeholder="e.g. Reviewed pull requests" value="' + escapeHtml(row.text) + '" ' +
+          '<input type="text" enterkeyhint="next" class="' + prefix + '-task" placeholder="e.g. Reviewed pull requests" value="' + escapeHtml(row.text) + '" ' +
             'role="combobox" aria-autocomplete="list" aria-expanded="false">' +
           '<button type="button" class="field-clear" data-act="' + prefix + '-task-clear" aria-label="Clear tasks field" tabindex="-1">&times;</button>' +
         "</div>" +
@@ -2951,10 +2952,11 @@
   function scheduleBetaEditFormHtml(row, i) {
     var isNew = !row.time && !row.text;
     var form = '<div class="panel schedulebeta-edit" data-idx="' + i + '">' +
-        (isNew ? '<div class="sb-sheet-title">New task</div>' : "") +
+        (isNew ? '<div class="sb-sheet-head"><div class="sb-sheet-title">New task</div>' +
+          '<button type="button" class="iconbtn sb-sheet-close" data-act="sbe-cancel" aria-label="Close"><i data-lucide="x"></i></button></div>' : "") +
         scheduleBetaFormFieldsHtml("sbe", row, false) +
         '<div class="form-actions">' +
-          '<button type="button" class="btn btn-ghost" data-act="sbe-cancel">Cancel</button>' +
+          (isNew ? "" : '<button type="button" class="btn btn-ghost" data-act="sbe-cancel">Cancel</button>') +
           '<button type="button" class="btn btn-primary" data-act="sbe-save" data-idx="' + i + '"><i data-lucide="check"></i>Save</button>' +
         "</div>" +
       "</div>";
@@ -2996,7 +2998,18 @@
       taskEl.value = name;
       if (cat) catEl.value = cat;
       fillScheduleBetaDefaultDur(editBox, prefix, name, cat || catEl.value);
+      catEl.focus();
     }, function () { catEl.focus(); });
+    // Enter on an empty task field still moves on; Enter on category saves
+    taskEl.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" && !ev.defaultPrevented) { ev.preventDefault(); catEl.focus(); }
+    });
+    catEl.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Enter" || ev.defaultPrevented) return;
+      ev.preventDefault();
+      var sv = editBox.querySelector('[data-act="' + prefix + '-save"]');
+      if (sv) sv.click();
+    });
   }
   // ---- "Not recorded": fill the stretch since the last task, up to right now ----
   // default start for the gap: right when the last task ended if that's known
@@ -3171,7 +3184,16 @@
       });
       attachScheduleBetaFormAc(editBox, prefix);
       renderScheduleBetaFormChips(editBox, prefix);
+      sbTimeEl.addEventListener("keydown", function (ev) {
+        if (ev.key !== "Enter") return;
+        ev.preventDefault();
+        var t = normTime(sbTimeEl.value);
+        if (t) sbTimeEl.value = t;
+        var nx = editBox.querySelector(sbNextSel);
+        if (nx) nx.focus();
+      });
       if (prefix === "sbi") editBox.querySelector(".sbi-dur").focus();
+      else if (editBox.closest(".sb-sheet")) sbTimeEl.focus();
     }
   }
 
