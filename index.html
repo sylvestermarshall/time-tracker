@@ -404,6 +404,8 @@
   .sb-check-circle:active { border-color: var(--accent); }
   .sb-check-circle.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .schedulebeta-summary.is-done .schedulebeta-summary-text, .schedulebeta-summary.is-done .schedulebeta-summary-time { color: var(--ink-faint); }
+  .schedule-icon-btn.sb-more-btn { border: 0; background: transparent; width: 2.2rem; height: 2.2rem; }
+  .sb-more-btn svg { width: 1.2rem; height: 1.2rem; }
   .sb-more-wrap { position: relative; }
   .sb-more-menu {
     position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; min-width: 11rem; max-width: calc(100vw - 1rem);
@@ -2996,7 +2998,7 @@
               '<span class="schedulebeta-summary-text">Tap to add a task</span>') +
             (used ? '<div class="schedule-row-actions">' +
               '<div class="sb-more-wrap">' +
-                '<button type="button" class="schedule-icon-btn" data-act="schedulebeta-more" data-idx="' + i + '" ' +
+                '<button type="button" class="schedule-icon-btn sb-more-btn" data-act="schedulebeta-more" data-idx="' + i + '" ' +
                   'aria-label="More options for row ' + (i + 1) + '" aria-expanded="' + (scheduleBetaMenuIdx === i) + '" title="More"><i data-lucide="ellipsis"></i></button>' +
                 (scheduleBetaMenuIdx === i ? '<div class="sb-more-menu" role="menu">' +
                   (row.done !== "yes" ? '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-push-tomorrow" data-idx="' + i + '">Push to tomorrow</button>' : "") +
