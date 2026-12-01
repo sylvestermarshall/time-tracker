@@ -2487,7 +2487,7 @@
         "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
         "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
-        "<b>Not recorded…</b> (today only) fills the time since your last task, up to right now, as a “Not recorded” task: tell it when the last task ended. It's logged under a “Not recorded” category.",
+        "<b>Not recorded…</b> (today only) fills the time since your last task, up to right now, as a “Not recorded” task (start time pre-filled, editable). Tick it done when you want it counted.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
         "<b>Undo</b> reverts your last 5 changes."
       ]) +
@@ -2957,13 +2957,14 @@
     }, function () { catEl.focus(); });
   }
   // ---- "Not recorded": fill the stretch since the last task, up to right now ----
-  // best guess for when the last task ended: its start + planned length when
-  // that's known, otherwise blank (the user types it)
+  // default start for the gap: right when the last task ended if that's known
+  // (its start + planned length), otherwise 1 minute after that task started.
+  // Blank if that isn't before now yet.
   function scheduleBetaGapGuess(rows) {
     var last = null;
     rows.forEach(function (r) { if (r.time) last = r; });
-    if (!last || !last.plannedMin) return "";
-    var mins = hhmmToMinutes(last.time) + last.plannedMin;
+    if (!last) return "";
+    var mins = hhmmToMinutes(last.time) + (last.plannedMin || 1);
     var nowM = new Date().getHours() * 60 + new Date().getMinutes();
     return mins < nowM ? minutesToHHMM(mins) : "";
   }
@@ -2973,7 +2974,7 @@
       return '<button type="button" class="btn btn-ghost btn-small sb-gap-btn" id="sbGapBtn"><i data-lucide="history"></i>Not recorded…</button>';
     }
     return '<div class="panel sb-gap-form">' +
-      '<p class="schedule-insert-hint">Fills the time since your last task, up to right now, as “Not recorded”. Enter when that last task ended (your best guess).</p>' +
+      '<p class="schedule-insert-hint">Adds a “Not recorded” task from this time up to right now. Change the start if you know when your last task really ended.</p>' +
       '<div class="field"><label class="lbl"><i data-lucide="clock"></i>Not recorded from</label>' +
         '<div class="time-wrap"><input type="text" class="time-in sbg-time" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="0930" ' +
           'aria-label="When the last task ended, 24-hour" value="' + escapeHtml(scheduleBetaGapGuess(rows)) + '">' +
@@ -3829,9 +3830,8 @@
     });
     if (next === "yes") playDoneChime();
   }
-  // fills the stretch from startHHMM up to right now with a "Not recorded"
-  // task (category too), already ticked done so it's logged for real. Shown
-  // straight away even though done tasks are normally tucked away.
+  // adds a "Not recorded" task (and category) from startHHMM up to right now.
+  // Left unticked — tick it yourself when you want it counted in your totals.
   function addScheduleBetaGap(startHHMM) {
     var dayK = scheduleBetaViewDate;
     var rows0 = scheduleBetaRows(state, dayK);
@@ -3846,25 +3846,18 @@
       return false;
     }
     var dur = nowM - startM;
-    var id = uid();
     var now = n.toISOString();
     var LABEL = "Not recorded";
     queueMutation(function (s) {
       var rows = scheduleBetaRows(s, dayK).slice();
-      rows.push({ time: startHHMM, text: LABEL, category: LABEL, plannedMin: dur, done: "yes", loggedEntryId: id, updatedAt: now });
+      rows.push({ time: startHHMM, text: LABEL, category: LABEL, plannedMin: dur, done: "", loggedEntryId: "", updatedAt: now });
       setScheduleBetaRows(s, dayK, rows);
-      var startAt = makeStartAt(dayK, startHHMM);
-      s.entries.push({
-        id: id, startAt: startAt, endAt: makeEndAt(startAt, minutesToHHMM(startM + dur)),
-        concurrent: false, task: LABEL, category: LABEL, stop: false, createdAt: now, updatedAt: now
-      });
       if (s.categories.indexOf(LABEL) < 0) s.categories.push(LABEL);
       reviveChipHidden(s, "categories", LABEL);
       reviveChipHidden(s, "tasks", LABEL);
       return s;
     });
     scheduleBetaGapOpen = false;
-    scheduleBetaShowDone = true;
     render();
     return true;
   }
