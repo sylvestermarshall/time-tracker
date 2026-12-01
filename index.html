@@ -652,6 +652,25 @@
   }
   .sb-fab svg { width: 1.2rem; height: 1.2rem; }
   .sb-fab:active { transform: scale(0.97); }
+  .sb-sheet-wrap { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; }
+  .sb-sheet-backdrop { position: absolute; inset: 0; background: rgba(20, 35, 48, 0.45); animation: sbFade 0.2s ease; }
+  .sb-sheet {
+    position: relative; width: 100%; height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: var(--surface-raised, #fff); padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    animation: sbSlideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sb-sheet .panel { border: 0; box-shadow: none; padding: 0; background: none; }
+  .sb-sheet-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.8rem; }
+  @keyframes sbSlideUp { from { transform: translateY(100%); } to { transform: none; } }
+  @keyframes sbFade { from { opacity: 0; } to { opacity: 1; } }
+  @media (hover: hover) and (pointer: fine) {
+    .sb-sheet-wrap { align-items: center; justify-content: center; }
+    .sb-sheet {
+      width: min(32rem, calc(100vw - 2rem)); height: auto; max-height: 90vh; border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(20, 35, 48, 0.35); padding: 1.25rem;
+      animation: sbFade 0.15s ease;
+    }
+  }
   /* desktop: a plain inline "+ Add task" line right after the last task */
   @media (hover: hover) and (pointer: fine) {
     .sb-fab {
@@ -2930,15 +2949,18 @@
   // form, just opened by tapping the row itself instead of living in a
   // fixed panel; mirrors how a Home timeline entry expands in place
   function scheduleBetaEditFormHtml(row, i) {
-    return '<div class="schedule-row-wrap">' +
-      '<div class="panel schedulebeta-edit" data-idx="' + i + '">' +
+    var isNew = !row.time && !row.text;
+    var form = '<div class="panel schedulebeta-edit" data-idx="' + i + '">' +
+        (isNew ? '<div class="sb-sheet-title">New task</div>' : "") +
         scheduleBetaFormFieldsHtml("sbe", row, false) +
         '<div class="form-actions">' +
           '<button type="button" class="btn btn-ghost" data-act="sbe-cancel">Cancel</button>' +
           '<button type="button" class="btn btn-primary" data-act="sbe-save" data-idx="' + i + '"><i data-lucide="check"></i>Save</button>' +
         "</div>" +
-      "</div>" +
-    "</div>";
+      "</div>";
+    // a brand-new task opens as a full-screen sheet on mobile / a pop-up on desktop
+    if (isNew) return '<div class="sb-sheet-wrap"><div class="sb-sheet-backdrop" data-act="sbe-cancel"></div><div class="sb-sheet">' + form + "</div></div>";
+    return '<div class="schedule-row-wrap">' + form + "</div>";
   }
   // quick-pick chips for whichever Schedule Beta form is currently open —
   // same source data (taskCatalog/categories/chipOrder/chipHidden) as the
