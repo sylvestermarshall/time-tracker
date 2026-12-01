@@ -418,11 +418,14 @@
   .sb-more-item.danger { color: var(--danger); }
   .sb-more-item.danger:hover, .sb-more-item.danger:active { background: var(--danger-soft); color: var(--danger); }
   .sb-row-line .schedulebeta-summary { flex: 1 1 auto; min-width: 0; }
-  .sb-dur { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--ink-soft); white-space: nowrap;
-    background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: var(--radius-control); padding: 0.4rem 0.7rem; }
-  .sb-dur .sep { opacity: 0.6; }
-  .sb-dur { -webkit-user-select: none; user-select: none; cursor: default; }
-  .sb-dur-line { flex: 1 0 100%; display: flex; align-items: center; padding-top: 0.15rem; }
+  .sb-dur { font-size: 0.85rem; color: var(--ink-soft); white-space: nowrap; -webkit-user-select: none; user-select: none; cursor: default; }
+  .sb-dur .sep { opacity: 0.6; margin: 0 0.3rem; }
+  .sb-vsep { width: 1px; height: 1rem; background: var(--line); flex: 0 0 auto; }
+  .sb-main { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+  .sb-line1 { display: flex; align-items: center; gap: 0.6rem; }
+  .sb-line1 .schedulebeta-summary-time { flex: 0 0 auto; width: auto; text-align: left; font-weight: 600; }
+  .sb-main .schedulebeta-summary-text { flex: none; min-width: 0; overflow-wrap: anywhere; }
+  .schedulebeta-summary:not(.empty) { flex-wrap: nowrap; }
   .schedulebeta-summary.empty { background: transparent; box-shadow: none; border: 1px dashed var(--line); }
   .schedulebeta-summary-time {
     flex: 0 0 4.4rem; width: 4.4rem; text-align: center;
@@ -2981,8 +2984,16 @@
             (used && !untimed ? '<button type="button" class="sb-check-circle' + (row.done === "yes" ? " active" : "") + '" ' +
               'data-act="schedulebeta-done-yes" data-idx="' + i + '" role="checkbox" aria-checked="' + (row.done === "yes") + '" ' +
               'aria-label="Mark row ' + (i + 1) + ' done"><i data-lucide="check"></i></button>' : "") +
-            '<span class="schedulebeta-summary-time">' + (row.time ? escapeHtml(row.time) : "--:--") + "</span>" +
-            '<span class="schedulebeta-summary-text">' + (row.text ? escapeHtml(row.text) : "Tap to add a task") + "</span>" +
+            (used ? (function () {
+              // line 1: time | duration; line 2: the task name
+              var g = scheduleBetaDurGroupHtml(row, i, scheduleLiveDurationMin(rows, i));
+              return '<div class="sb-main"><div class="sb-line1">' +
+                '<span class="schedulebeta-summary-time">' + (row.time ? escapeHtml(row.time) : "--:--") + "</span>" +
+                (g ? '<span class="sb-vsep"></span>' + g : "") + "</div>" +
+                '<div class="schedulebeta-summary-text">' + escapeHtml(row.text) + "</div></div>";
+            })() :
+              '<span class="schedulebeta-summary-time">--:--</span>' +
+              '<span class="schedulebeta-summary-text">Tap to add a task</span>') +
             (used ? '<div class="schedule-row-actions">' +
               '<div class="sb-more-wrap">' +
                 '<button type="button" class="schedule-icon-btn" data-act="schedulebeta-more" data-idx="' + i + '" ' +
@@ -2996,10 +3007,6 @@
                 "</div>" : "") +
               "</div>" +
             "</div>" : "") +
-            (used ? (function () {
-              var g = scheduleBetaDurGroupHtml(row, i, scheduleLiveDurationMin(rows, i));
-              return g ? '<div class="sb-dur-line">' + g + "</div>" : "";
-            })() : "") +
           "</div>" +
           "</div>" +
           (scheduleBetaInsertAfter === i ? scheduleBetaInsertFormHtml(i) : "") +
