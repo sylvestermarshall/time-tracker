@@ -642,6 +642,17 @@
 
   .empty { text-align: center; color: var(--ink-faint); font-size: 0.9rem; padding: 2rem 1rem; }
 
+  .sb-fab {
+    position: fixed; right: 1rem; z-index: 14;
+    bottom: calc(4.6rem + env(safe-area-inset-bottom));
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    border: 0; border-radius: 999px; padding: 0.8rem 1.15rem;
+    background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600;
+    box-shadow: 0 6px 16px rgba(20, 35, 48, 0.28); cursor: pointer;
+  }
+  .sb-fab svg { width: 1.2rem; height: 1.2rem; }
+  .sb-fab:active { transform: scale(0.97); }
+
   /* ---------- bottom tab bar ---------- */
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
@@ -3055,6 +3066,8 @@
     var doneCount = rows.filter(function (r) { return r.time && r.done === "yes"; }).length;
     var pick = function (pred) { return rows.map(function (r, i) { return pred(r) && !isHiddenDone(r, i) ? rowHtml(r, i) : ""; }).join(""); };
     var hasLater = rows.some(function (r) { return !r.time && r.text; });
+    var blankIdx = -1;
+    rows.some(function (r, i) { if (!r.time && !r.text) { blankIdx = i; return true; } return false; });
     box.innerHTML =
       '<div class="sb-daynav">' +
         '<button type="button" class="iconbtn" id="sbDayPrev" aria-label="Previous day"><i data-lucide="chevron-left"></i></button>' +
@@ -3069,11 +3082,12 @@
         '<i data-lucide="' + (scheduleBetaShowDone ? "chevron-up" : "chevron-down") + '"></i>' +
         (scheduleBetaShowDone ? "Hide completed tasks" : "Show earlier tasks · " + doneCount + " completed") + "</button>" : "") +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
-      // just one "Tap to add a task" row, between the timeline and Later —
-      // more blank slots exist behind it, but there's no reason to show them all
-      '<div class="schedule-rows sb-blank" style="margin-top:0.5rem;">' +
-        (function () { var seen = false; return pick(function (r) { if (r.time || r.text || seen) return false; seen = true; return true; }); })() +
+      // the blank slot itself is shown as a floating "Add task" button instead
+      '<div class="schedule-rows sb-blank">' +
+        (function () { var seen = false; return pick(function (r) { if (r.time || r.text || seen) return false; seen = true; return true; }).replace(/class="schedulebeta-summary empty"/, 'class="schedulebeta-summary empty" hidden'); })() +
       "</div>" +
+      (blankIdx >= 0 && scheduleBetaExpandedIdx !== blankIdx ?
+        '<button type="button" class="sb-fab" id="sbFab" data-idx="' + blankIdx + '"><i data-lucide="plus"></i>Add task</button>' : "") +
       scheduleBetaGapHtml(rows) +
       '<div class="sb-extras-label">More</div>' +
       '<div style="margin:0 0 0.8rem;"><button type="button" class="btn btn-ghost btn-small" id="sbUndoBtn"' +
@@ -4699,6 +4713,14 @@
       return;
     }
 
+    var fab = ev.target.closest("#sbFab");
+    if (fab) {
+      scheduleBetaInsertAfter = -1;
+      scheduleBetaExpandedIdx = +fab.dataset.idx;
+      scheduleBetaAgoN = 0;
+      render();
+      return;
+    }
     // tapping the row itself (not one of the icons/actions above) opens it
     var summary = ev.target.closest(".schedulebeta-summary");
     if (summary) {
