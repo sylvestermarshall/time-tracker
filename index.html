@@ -652,6 +652,15 @@
   }
   .sb-fab svg { width: 1.2rem; height: 1.2rem; }
   .sb-fab:active { transform: scale(0.97); }
+  /* desktop: a plain inline "+ Add task" line right after the last task */
+  @media (hover: hover) and (pointer: fine) {
+    .sb-fab {
+      position: static; margin: 0.4rem 0 1rem; padding: 0.5rem 0.4rem;
+      background: none; color: var(--ink-soft, var(--ink)); box-shadow: none; border: 0;
+      border-radius: var(--radius-control); font-weight: 600;
+    }
+    .sb-fab:hover { background: var(--accent-soft); color: var(--ink); }
+  }
 
   /* ---------- bottom tab bar ---------- */
   .tabbar {
@@ -3088,11 +3097,11 @@
       "</div>" +
       (blankIdx >= 0 && scheduleBetaExpandedIdx !== blankIdx ?
         '<button type="button" class="sb-fab" id="sbFab" data-idx="' + blankIdx + '"><i data-lucide="plus"></i>Add task</button>' : "") +
-      scheduleBetaGapHtml(rows) +
       '<div class="sb-extras-label">More</div>' +
       '<div style="margin:0 0 0.8rem;"><button type="button" class="btn btn-ghost btn-small" id="sbUndoBtn"' +
         (scheduleBetaUndoStack.length ? "" : " disabled") + ' title="Undo the last change (up to ' + SB_UNDO_MAX + ' steps)">' +
         '<i data-lucide="undo-2"></i>Undo' + (scheduleBetaUndoStack.length ? " (" + scheduleBetaUndoStack.length + ")" : "") + "</button></div>" +
+      scheduleBetaGapHtml(rows) +
       '<div class="time-wrap" style="margin-bottom:0.9rem;">' +
         '<div style="position:relative;flex:1;min-width:0;">' +
           '<input type="text" id="sbLaterInput" placeholder="Add a task for later — no time needed" autocomplete="off" aria-label="Add a task for later">' +
