@@ -406,6 +406,9 @@
   .schedulebeta-summary.is-done .schedulebeta-summary-text, .schedulebeta-summary.is-done .schedulebeta-summary-time { color: var(--ink-faint); }
   .schedule-icon-btn.sb-more-btn { border: 0; background: transparent; width: 2.2rem; height: 2.2rem; }
   .sb-more-btn svg { width: 1.2rem; height: 1.2rem; }
+  .sb-gap-btn { margin-top: 0.7rem; }
+  .sb-gap-form { margin-top: 0.7rem; }
+  .sb-gap-now { align-self: center; color: var(--ink-soft); font-size: 0.9rem; white-space: nowrap; }
   .sb-more-wrap { position: relative; }
   .sb-more-menu {
     position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; min-width: 11rem; max-width: calc(100vw - 1rem);
@@ -886,6 +889,8 @@
   var scheduleBetaExpandedIdx = -1;
   // completed (ticked) tasks are tucked away until asked for; resets each time Home opens
   var scheduleBetaShowDone = false;
+  // the "Not recorded" gap-fill form under the task list is open
+  var scheduleBetaGapOpen = false;
   // which row's "more" menu (delete / push / insert / split) is open, or -1
   var scheduleBetaMenuIdx = -1;
   // "1 min ago" step counter for whichever Schedule Beta row's edit form is
@@ -2102,7 +2107,7 @@
     } else if (h === "schedule") {
       // the old Schedule page is gone — send old links to Home
       route = "schedulebeta";
-      scheduleBetaShowDone = false; scheduleBetaMenuIdx = -1;
+      scheduleBetaShowDone = false; scheduleBetaMenuIdx = -1; scheduleBetaGapOpen = false;
       scheduleBetaViewDate = todayKey();
     } else if (h === "schedulebeta") {
       route = "schedulebeta";
@@ -2116,7 +2121,7 @@
     } else if (h === "day" || h.indexOf("day/") === 0) {
       // old "all entries" page is gone — a day link opens that day in the planner
       route = "schedulebeta";
-      scheduleBetaShowDone = false; scheduleBetaMenuIdx = -1;
+      scheduleBetaShowDone = false; scheduleBetaMenuIdx = -1; scheduleBetaGapOpen = false;
       scheduleBetaViewDate = datedFrom("day");
     } else {
       // Home is the planner (formerly Schedule Beta), always opening on today
@@ -2482,6 +2487,7 @@
         "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
         "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
+        "<b>Not recorded…</b> (today only) fills the time since your last task, up to right now, as a “Not recorded” task: tell it when the last task ended. It's logged under a “Not recorded” category.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
         "<b>Undo</b> reverts your last 5 changes."
       ]) +
@@ -2950,6 +2956,32 @@
       fillScheduleBetaDefaultDur(editBox, prefix, name, cat || catEl.value);
     }, function () { catEl.focus(); });
   }
+  // ---- "Not recorded": fill the stretch since the last task, up to right now ----
+  // best guess for when the last task ended: its start + planned length when
+  // that's known, otherwise blank (the user types it)
+  function scheduleBetaGapGuess(rows) {
+    var last = null;
+    rows.forEach(function (r) { if (r.time) last = r; });
+    if (!last || !last.plannedMin) return "";
+    var mins = hhmmToMinutes(last.time) + last.plannedMin;
+    var nowM = new Date().getHours() * 60 + new Date().getMinutes();
+    return mins < nowM ? minutesToHHMM(mins) : "";
+  }
+  function scheduleBetaGapHtml(rows) {
+    if (scheduleBetaViewDate !== todayKey()) return "";
+    if (!scheduleBetaGapOpen) {
+      return '<button type="button" class="btn btn-ghost btn-small sb-gap-btn" id="sbGapBtn"><i data-lucide="history"></i>Not recorded…</button>';
+    }
+    return '<div class="panel sb-gap-form">' +
+      '<p class="schedule-insert-hint">Fills the time since your last task, up to right now, as “Not recorded”. Enter when that last task ended (your best guess).</p>' +
+      '<div class="field"><label class="lbl"><i data-lucide="clock"></i>Not recorded from</label>' +
+        '<div class="time-wrap"><input type="text" class="time-in sbg-time" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="0930" ' +
+          'aria-label="When the last task ended, 24-hour" value="' + escapeHtml(scheduleBetaGapGuess(rows)) + '">' +
+        '<span class="sb-gap-now">until now · ' + nowHHMM() + "</span></div></div>" +
+      '<div class="form-actions"><button type="button" class="btn btn-ghost" id="sbGapCancel">Cancel</button>' +
+      '<button type="button" class="btn btn-primary" id="sbGapAdd"><i data-lucide="plus"></i>Add</button></div>' +
+    "</div>";
+  }
   // keeps the open ⋯ menu on screen: it opens under its button, then slides
   // sideways if it would spill past either edge, and flips above the button
   // if there isn't room below (the bottom tab bar takes ~4.5rem)
@@ -3041,6 +3073,7 @@
       '<div class="schedule-rows sb-blank" style="margin-top:0.5rem;">' +
         (function () { var seen = false; return pick(function (r) { if (r.time || r.text || seen) return false; seen = true; return true; }); })() +
       "</div>" +
+      scheduleBetaGapHtml(rows) +
       '<div class="sb-extras-label">More</div>' +
       '<div style="margin:0 0 0.8rem;"><button type="button" class="btn btn-ghost btn-small" id="sbUndoBtn"' +
         (scheduleBetaUndoStack.length ? "" : " disabled") + ' title="Undo the last change (up to ' + SB_UNDO_MAX + ' steps)">' +
@@ -3055,6 +3088,8 @@
       (hasLater ? '<div class="schedule-rows sb-later" style="margin-top:1rem;">' + pick(function (r) { return !r.time && r.text; }) + "</div>" : "");
 
     positionRowMenu();
+    var gapTime = box.querySelector(".sbg-time");
+    if (gapTime) attachTimeInput(gapTime);
 
     // saved-task suggestions on the Later field: picking one fills the task
     // and selects its saved category
@@ -3794,6 +3829,45 @@
     });
     if (next === "yes") playDoneChime();
   }
+  // fills the stretch from startHHMM up to right now with a "Not recorded"
+  // task (category too), already ticked done so it's logged for real. Shown
+  // straight away even though done tasks are normally tucked away.
+  function addScheduleBetaGap(startHHMM) {
+    var dayK = scheduleBetaViewDate;
+    var rows0 = scheduleBetaRows(state, dayK);
+    var n = new Date();
+    var nowM = n.getHours() * 60 + n.getMinutes();
+    var startM = hhmmToMinutes(startHHMM);
+    var lastTimed = null;
+    rows0.forEach(function (r) { if (r.time) lastTimed = r; });
+    if (startM >= nowM) { alert("That start time isn’t before now (" + nowHHMM() + ")."); return false; }
+    if (lastTimed && startM <= hhmmToMinutes(lastTimed.time)) {
+      alert("Start must be after your last task’s start (" + lastTimed.time + ").");
+      return false;
+    }
+    var dur = nowM - startM;
+    var id = uid();
+    var now = n.toISOString();
+    var LABEL = "Not recorded";
+    queueMutation(function (s) {
+      var rows = scheduleBetaRows(s, dayK).slice();
+      rows.push({ time: startHHMM, text: LABEL, category: LABEL, plannedMin: dur, done: "yes", loggedEntryId: id, updatedAt: now });
+      setScheduleBetaRows(s, dayK, rows);
+      var startAt = makeStartAt(dayK, startHHMM);
+      s.entries.push({
+        id: id, startAt: startAt, endAt: makeEndAt(startAt, minutesToHHMM(startM + dur)),
+        concurrent: false, task: LABEL, category: LABEL, stop: false, createdAt: now, updatedAt: now
+      });
+      if (s.categories.indexOf(LABEL) < 0) s.categories.push(LABEL);
+      reviveChipHidden(s, "categories", LABEL);
+      reviveChipHidden(s, "tasks", LABEL);
+      return s;
+    });
+    scheduleBetaGapOpen = false;
+    scheduleBetaShowDone = true;
+    render();
+    return true;
+  }
   // quick-add a "Later" task: just a name, no time. Takes the first blank
   // slot (growing the day if full); setScheduleBetaRows then keeps it after
   // the last timed row
@@ -4452,6 +4526,21 @@
       render();
       return;
     }
+    if (ev.target.closest("#sbGapBtn")) {
+      scheduleBetaGapOpen = true; scheduleBetaExpandedIdx = -1; scheduleBetaInsertAfter = -1;
+      render();
+      var gt = scheduleBetaList.querySelector(".sbg-time");
+      if (gt) gt.focus();
+      return;
+    }
+    if (ev.target.closest("#sbGapCancel")) { scheduleBetaGapOpen = false; render(); return; }
+    if (ev.target.closest("#sbGapAdd")) {
+      var gtEl = scheduleBetaList.querySelector(".sbg-time");
+      var gt2 = gtEl ? normTime(gtEl.value) : "";
+      if (!gt2) { if (gtEl) gtEl.focus(); return; }
+      addScheduleBetaGap(gt2);
+      return;
+    }
     if (ev.target.closest("#sbDoneToggle")) {
       scheduleBetaShowDone = !scheduleBetaShowDone;
       render();
@@ -4627,6 +4716,12 @@
     }
   });
   scheduleBetaList.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" && ev.target.classList && ev.target.classList.contains("sbg-time")) {
+      ev.preventDefault();
+      var ga = document.getElementById("sbGapAdd");
+      if (ga) ga.click();
+      return;
+    }
     if (ev.key !== "Enter" || ev.target.id !== "sbLaterInput" || ev.defaultPrevented) return;
     ev.preventDefault();
     var btn = document.getElementById("sbLaterAddBtn");
