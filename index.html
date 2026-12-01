@@ -4710,6 +4710,9 @@
       } else {
         editBoxC.querySelector("." + pC + "-category").value = formChip.dataset.name;
       }
+      // tapping a chip steals focus from the field, so Enter would go nowhere —
+      // hand focus back to the category field so Enter saves
+      if (pC === "sbe") editBoxC.querySelector(".sbe-category").focus();
       return;
     }
 
