@@ -3129,9 +3129,8 @@
   function attachScheduleBetaFormAc(editBox, prefix) {
     var taskEl = editBox.querySelector("." + prefix + "-task");
     var catEl = editBox.querySelector("." + prefix + "-category");
-    // "+ Use X as a new task/category": remembered here, saved into the
-    // catalog/category list when the task itself is saved
-    var canAdd = true;
+    // "+ Add task to category" (in the category dropdown): remembered here,
+    // saved into the catalog/category list when the task itself is saved
     wireCategoryAc(catEl, editBox.querySelector("." + prefix + "-category-ac"), function (name) {
         catEl.value = name;
         // new-task sheet: choosing the category is the last step, so save.
@@ -3139,11 +3138,7 @@
         if (prefix === "sbi") focusInsertTime(editBox);
         else if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
       },
-      canAdd ? function (name) {
-        editBox.dataset.newCat = name;
-        if (prefix === "sbi") focusInsertTime(editBox);
-        else if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
-      } : null, true, {
+      null, true, {
         // the typed task, if it isn't saved under a category yet
         getTask: function () {
           var t = taskEl.value.trim();
