@@ -699,6 +699,13 @@
     }
     .sb-sheet .chip-row.kb-on .chip { white-space: nowrap; }
   }
+  .sb-sleep-card {
+    display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.5rem; padding: 0.75rem 0.9rem;
+    border-radius: var(--radius-card, 14px); background: var(--surface-raised); box-shadow: var(--shadow);
+    border-left: 4px solid var(--accent);
+  }
+  .sb-sleep-card > svg { width: 1.4rem; height: 1.4rem; color: var(--accent); flex: 0 0 auto; }
+  .sb-sleep-card .sb-main { min-width: 0; }
   .sb-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
   /* the new-task inputs: solid white with black text (also in dark mode) */
   .sb-sheet input[type="text"] { background: #fff; color: #111; border: 1px solid #cfd8dc; -webkit-text-fill-color: #111; }
@@ -1845,6 +1852,10 @@
   // when set (by pulseSectionHtml), rowsForDay reads from this day->rows map
   // instead of re-sorting every entry on each call
   var rowsCache = null;
+  // Sleep is special: a sleep that runs past midnight is credited, whole, to the
+  // day you wake up — so one night's sleep is never split across two days'
+  // reports. (Still-running sleep counts toward today once it's past midnight.)
+  function isSleepCategory(c) { return String(c || "").trim().toLowerCase() === "sleep"; }
   function buildRows(onlyDay) {
     var t = {};
     var all = state.entries.map(function (e) { t[e.id] = new Date(e.startAt).getTime(); return e; })
@@ -1855,10 +1866,15 @@
     for (var i = 0; i < mainSeq.length; i++) {
       var e = mainSeq[i];
       var dk = dateKey(new Date(e.startAt));
-      if (onlyDay && dk !== onlyDay) continue;
       var next = mainSeq[i + 1];
       var autoEndAt = next ? next.startAt : null;
       var endAt = e.endAt || autoEndAt; // a manual end wins over the next entry's start
+      if (!e.stop && isSleepCategory(e.category)) {
+        var sleepEnd = endAt ? new Date(endAt) : new Date();
+        var wakeKey = dateKey(sleepEnd);
+        if (wakeKey > dk) dk = wakeKey; // ran past midnight → belongs to the wake-up day
+      }
+      if (onlyDay && dk !== onlyDay) continue;
       push(dk, {
         entry: e, lane: "main", endAt: endAt, autoEndAt: autoEndAt,
         hasManualEnd: !!e.endAt, isLast: !next,
@@ -2609,6 +2625,7 @@
         "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
         "<b>Not recorded…</b> (today only) fills the time since your last task, up to right now, as a “Not recorded” task (start time pre-filled, editable). Tick it done when you want it counted.",
+        "<b>Sleep</b> — give a task the category “Sleep” and it carries past midnight: the whole night counts on the day you wake up (shown as one card at the top of that day), never split across two days. Start your first task of the morning to end it.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
         "<b>Undo</b> reverts your last 5 changes."
       ]) +
@@ -3240,6 +3257,23 @@
       render();
     }
   });
+  // last night's sleep, shown on the day you woke up: a read-only card with the
+  // real start (the night before) and the full length
+  function sbSleepCardsHtml(dayK) {
+    var dayStart = keyToDate(dayK).getTime(), now = Date.now();
+    var hhmm = function (ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+    return rowsForDay(dayK).filter(function (r) {
+      return !r.entry.stop && isSleepCategory(r.entry.category) && new Date(r.entry.startAt).getTime() < dayStart;
+    }).map(function (r) {
+      var s0 = new Date(r.entry.startAt).getTime();
+      var e0 = r.endAt ? new Date(r.endAt).getTime() : now;
+      var mins = Math.max(0, Math.round((e0 - s0) / 60000));
+      return '<div class="sb-sleep-card"><i data-lucide="moon"></i><div class="sb-main">' +
+        '<div class="sb-line1"><span class="schedulebeta-summary-time">' + hhmm(s0) + " \u2192 " + (r.endAt ? hhmm(e0) : "now") + "</span>" +
+          '<span class="sb-vsep"></span><span class="sb-dur">' + escapeHtml(fmtMins(mins)) + "</span></div>" +
+        '<div class="schedulebeta-summary-text">' + escapeHtml(r.entry.task || "Sleep") + "</div></div></div>";
+    }).join("");
+  }
   function renderScheduleBetaPage() {
     document.getElementById("pageTitle").textContent = "Time Tracker";
     var box = document.getElementById("scheduleBetaList");
@@ -3310,6 +3344,7 @@
       (doneCount ? '<button type="button" class="btn btn-ghost sb-done-toggle" id="sbDoneToggle" aria-expanded="' + scheduleBetaShowDone + '">' +
         '<i data-lucide="' + (scheduleBetaShowDone ? "chevron-up" : "chevron-down") + '"></i>' +
         (scheduleBetaShowDone ? "Hide completed tasks" : "Show earlier tasks · " + doneCount + " completed") + "</button>" : "") +
+      sbSleepCardsHtml(dayK) +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
       // the blank slot itself is shown as a floating "Add task" button instead
       '<div class="schedule-rows sb-blank">' +
