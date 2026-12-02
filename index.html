@@ -281,7 +281,9 @@
   }
   .goal-row .goal-input.invest { color: var(--good); }
   .goal-row .goal-input.limit { color: var(--danger); }
-  .goal-row .goal-input.default-dur { width: 4.5rem; flex: 0 0 4.5rem; color: var(--ink-faint); }
+  .goal-row .goal-input.default-dur { width: 4.5rem; flex: 0 0 4.5rem; color: var(--ink); font-weight: 600; }
+  /* the ~average suggestion: faint and light, clearly not a typed value (works in dark theme too) */
+  .goal-row .goal-input.default-dur::placeholder { color: var(--ink-faint); -webkit-text-fill-color: var(--ink-faint); opacity: 0.55; font-weight: 400; }
   /* column header over the task goals list's two inputs (default duration,
      daily budget) — same idea as Schedule's "Plan → Actual" head */
   .task-goal-head {
