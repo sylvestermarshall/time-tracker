@@ -3054,17 +3054,19 @@
   function scheduleBetaEditFormHtml(row, i) {
     var isNew = !row.time && !row.text;
     if (isNew && scheduleBetaDraft) { row = scheduleBetaDraft; scheduleBetaDraft = null; }
+    // new tasks and "Later" tasks (no time yet) open in the slide-up sheet
+    var useSheet = isNew || !row.time;
     var form = '<div class="panel schedulebeta-edit" data-idx="' + i + '">' +
-        (isNew ? '<div class="sb-sheet-head"><div class="sb-sheet-title">New task</div>' +
+        (useSheet ? '<div class="sb-sheet-head"><div class="sb-sheet-title">' + (isNew ? "New task" : "Set a time") + "</div>" +
           '<button type="button" class="iconbtn sb-sheet-close" data-act="sbe-cancel" aria-label="Close"><i data-lucide="x"></i></button></div>' : "") +
         scheduleBetaFormFieldsHtml("sbe", row, false) +
         '<div class="form-actions">' +
-          (isNew ? "" : '<button type="button" class="btn btn-ghost" data-act="sbe-cancel">Cancel</button>') +
+          (useSheet ? "" : '<button type="button" class="btn btn-ghost" data-act="sbe-cancel">Cancel</button>') +
           '<button type="button" class="btn btn-primary" data-act="sbe-save" data-idx="' + i + '"><i data-lucide="check"></i>Save</button>' +
         "</div>" +
       "</div>";
     // a brand-new task opens as a full-screen sheet on mobile / a pop-up on desktop
-    if (isNew) return '<div class="sb-sheet-wrap"><div class="sb-sheet-backdrop" data-act="sbe-cancel"></div><div class="sb-sheet">' + form + "</div></div>";
+    if (useSheet) return '<div class="sb-sheet-wrap"><div class="sb-sheet-backdrop" data-act="sbe-cancel"></div><div class="sb-sheet">' + form + "</div></div>";
     return '<div class="schedule-row-wrap">' + form + "</div>";
   }
   // quick-pick chips for whichever Schedule Beta form is currently open —
@@ -5060,7 +5062,9 @@
       var nt = taskEl3.value.trim(), nc = catEl3.value.trim();
       if (nc && editBox3.dataset.newCat && editBox3.dataset.newCat === nc) addCategoryOnly(nc);
       if (nc && nt && editBox3.dataset.newTask && editBox3.dataset.newTask === nt) addTaskCatalog(nt, nc);
-      var wasBlank = !!editBox3.closest(".sb-sheet");
+      // "Task added · Undo" only for a brand-new task, not for a Later task getting its time
+      var before3 = scheduleBetaRows(state, scheduleBetaViewDate)[idx3] || {};
+      var wasBlank = !!editBox3.closest(".sb-sheet") && !before3.text && !before3.time;
       var topBefore = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
       saveScheduleBetaRow(idx3, t3, taskEl3.value, catEl3.value);
       var topAfter = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
