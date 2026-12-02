@@ -2410,14 +2410,10 @@
   }
 
   function renderGoals() {
-    document.getElementById("pageTitle").textContent = "Daily goals";
+    // two separate pages: Goals (category budgets) and Tasks (typical duration)
+    document.getElementById("pageTitle").textContent = goalsView === "tasks" ? "Tasks" : "Daily goals";
     var list = document.getElementById("goalsList");
-    list.innerHTML =
-      '<div class="goals-tabs">' +
-        '<button type="button" class="goals-tab' + (goalsView === "categories" ? " active" : "") + '" data-view="categories">Categories</button>' +
-        '<button type="button" class="goals-tab' + (goalsView === "tasks" ? " active" : "") + '" data-view="tasks">Tasks</button>' +
-      "</div>" +
-      (goalsView === "tasks" ? taskGoalsHtml() : categoryGoalsHtml());
+    list.innerHTML = goalsView === "tasks" ? taskGoalsHtml() : categoryGoalsHtml();
   }
 
   function categoryGoalsHtml() {
@@ -2460,11 +2456,16 @@
       var t = bucket[e.task] || (bucket[e.task] = { count: 0, ms: 0 });
       t.count++; t.ms += dur[e.id] || 0;
     });
+    // saved tasks that haven't been logged yet belong here too
+    Object.keys(state.taskCatalog).forEach(function (tn) {
+      var cat = state.taskCatalog[tn] || "—";
+      var bucket = byCat[cat] || (byCat[cat] = {});
+      if (!bucket[tn]) bucket[tn] = { count: 0, ms: 0 };
+    });
     var cats = Object.keys(byCat).sort(function (a, b) { return a.localeCompare(b); });
-    if (!cats.length) return '<p class="goals-empty">No tasks logged yet.</p>';
+    if (!cats.length) return '<p class="goals-empty">No tasks yet.</p>';
 
-    return '<p class="goals-intro">A daily budget for tasks you want to keep tight — usually about being more efficient. Grouped by category, most-used first; type a time on any you care about. <b>Default</b> is how long a task normally takes — set it here and picking that task in Home’s insert form fills its Duration in for you. <b>Budget</b> is the daily cap, same as before.</p>' +
-      '<div class="task-goal-head"><span class="sp-default">Default</span><span class="sp-budget">Budget</span></div>' +
+    return '<p class="goals-intro">How long each task normally takes. Set it here and picking that task in the insert form fills its Duration in for you — e.g. <code>15m</code>, <code>1h</code>.</p>' +
       cats.map(function (cat) {
         var names = Object.keys(byCat[cat]).sort(function (a, b) {
           return byCat[cat][b].count - byCat[cat][a].count || a.localeCompare(b);
@@ -2473,18 +2474,14 @@
           '<div class="goal-section-label">' + iconBadgeHtml(cat, true) + escapeHtml(cat) + "</div>" +
           names.map(function (tn) {
             var info = byCat[cat][tn];
-            var g = state.taskGoals[taskKey(cat, tn)] || 0;
             var dd = state.taskDefaultDur[taskKey(cat, tn)] || 0;
             var mins = Math.round(info.ms / 60000);
             return '<div class="goal-row" data-cat="' + escapeHtml(cat) + '" data-task="' + escapeHtml(tn) + '">' +
               '<span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(tn) + "</span>" +
-                '<span class="task-meta">×' + info.count + (mins ? " · " + fmtMins(mins) : "") + "</span></span>" +
+                '<span class="task-meta">' + (info.count ? "×" + info.count + (mins ? " · " + fmtMins(mins) : "") : "not logged yet") + "</span></span>" +
               '<input type="text" class="goal-input default-dur" inputmode="text" autocomplete="off" placeholder="—" ' +
                 'title="Default duration — prefills Schedule Beta’s insert Duration" value="' +
                 (dd ? escapeHtml(fmtMins(dd)) : "") + '">' +
-              '<input type="text" class="goal-input limit" inputmode="text" autocomplete="off" placeholder="none" ' +
-                'title="Daily budget — a cap to stay under" value="' +
-                (g ? escapeHtml(fmtMins(g)) : "") + '">' +
             "</div>";
           }).join("") +
         "</div>";
@@ -5178,14 +5175,11 @@
     ev.target.value = mins ? fmtMins(mins) : "";
     if (row.dataset.task != null) {
       if (ev.target.classList.contains("default-dur")) setTaskDefaultDur(row.dataset.cat, row.dataset.task, mins);
-      else setTaskGoal(row.dataset.cat, row.dataset.task, mins);
     } else {
       setGoal(row.dataset.cat, mins);
     }
   });
   goalsList.addEventListener("click", function (ev) {
-    var tab = ev.target.closest(".goals-tab");
-    if (tab) { (tab.dataset.view === "tasks" ? goToTasks : goToGoals)(); return; }
     // ↕ button flips a category between "spend more" and "spend less"
     var btn = ev.target.closest('[data-act="move"]');
     if (!btn) return;
