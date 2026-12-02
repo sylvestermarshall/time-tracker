@@ -663,6 +663,12 @@
   .sb-sheet .panel { border: 0; box-shadow: none; padding: 0; background: none; }
   /* the -Nm chip keeps one fixed width whatever the number */
   [data-act$="-ago"] { min-width: 4.2rem; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
+  /* Now / -Nm: rounded squares (not pills), thicker border, bold label */
+  [data-act$="-now"], [data-act$="-ago"] {
+    border-radius: 14px; border: 2px solid #bccdd9; min-height: 3rem; padding: 0.5rem 1rem;
+    font-weight: 700; font-size: 1.05rem; color: #4d6677; background: transparent;
+  }
+  [data-act$="-now"] { min-width: 4.4rem; justify-content: center; }
   .sb-toast {
     position: fixed; top: calc(0.8rem + env(safe-area-inset-top)); right: 0.8rem; z-index: 60;
     display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 10px;
