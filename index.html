@@ -2456,6 +2456,7 @@
       var k = taskKey(e.category || "", e.task);
       var t = stats[k] || (stats[k] = { count: 0, ms: 0 });
       t.count++; t.ms += dur[e.id] || 0;
+      if (dur[e.id] > 0) t.timed = (t.timed || 0) + 1; // uses with a known length
     });
     var byCat = {};
     Object.keys(state.taskCatalog).forEach(function (tn) {
@@ -2478,11 +2479,13 @@
             var info = byCat[cat][tn];
             var dd = state.taskDefaultDur[taskKey(cat, tn)] || 0;
             var mins = Math.round(info.ms / 60000);
+            // average time per use (uses whose length is known): shown as a grey suggestion, never saved on its own
+            var avgMins = info.timed ? Math.round(info.ms / 60000 / info.timed) : 0;
             return '<div class="goal-row" data-cat="' + escapeHtml(cat) + '" data-task="' + escapeHtml(tn) + '">' +
               '<span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(tn) + "</span>" +
                 '<span class="task-meta">' + (info.count ? "×" + info.count + (mins ? " · " + fmtMins(mins) : "") : "") + "</span></span>" +
-              '<input type="text" class="goal-input default-dur" inputmode="text" autocomplete="off" placeholder="—" ' +
-                'title="Default duration — prefills Schedule Beta’s insert Duration" value="' +
+              '<input type="text" class="goal-input default-dur" inputmode="text" autocomplete="off" placeholder="' + (avgMins ? "~" + escapeHtml(fmtMins(avgMins)) : "—") + '" ' +
+                'title="' + (avgMins ? "Your average so far is " + escapeHtml(fmtMins(avgMins)) + " — type a default to use it (or your own)" : "Default duration — prefills the insert form’s Duration") + '" value="' +
                 (dd ? escapeHtml(fmtMins(dd)) : "") + '">' +
             "</div>";
           }).join("") +
