@@ -663,6 +663,16 @@
   .sb-sheet .panel { border: 0; box-shadow: none; padding: 0; background: none; }
   /* the -Nm chip keeps one fixed width whatever the number */
   [data-act$="-ago"] { min-width: 4.2rem; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
+  .sb-toast {
+    position: fixed; top: calc(0.8rem + env(safe-area-inset-top)); right: 0.8rem; z-index: 60;
+    display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 10px;
+    background: #202c36; color: #fff; font-weight: 500; box-shadow: 0 8px 24px rgba(20, 35, 48, 0.35);
+    transform: translateX(calc(100% + 1.5rem)); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sb-toast.show { transform: none; }
+  .sb-toast-dot { opacity: 0.5; }
+  .sb-toast-undo { border: 0; background: none; color: #7fd6cf; font: inherit; font-weight: 700; cursor: pointer; padding: 0.2rem 0.3rem; }
+  @media (max-width: 600px) { .sb-toast { left: 0.8rem; justify-content: space-between; } }
   .sb-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
   /* the new-task inputs: solid white with black text (also in dark mode) */
   .sb-sheet input[type="text"] { background: #fff; color: #111; border: 1px solid #cfd8dc; -webkit-text-fill-color: #111; }
@@ -1662,6 +1672,43 @@
         return s;
       });
     } finally { scheduleBetaUndoing = false; }
+  }
+  // ---- "Task added · Undo" toast: slides in at the top (right edge on desktop)
+  // after a new task is saved from the sheet. Undo takes the task back out and
+  // reopens it in the sheet, filled in, so it can be fixed or cancelled. ----
+  var scheduleBetaDraft = null;
+  var sbToastTimer = null;
+  function hideSbToast(el) {
+    clearTimeout(sbToastTimer);
+    el = el || document.getElementById("sbToast");
+    if (!el) return;
+    el.classList.remove("show");
+    setTimeout(function () { if (el.parentNode && !el.classList.contains("show")) el.parentNode.removeChild(el); }, 350);
+  }
+  function showTaskAddedToast(draft, dayK, step) {
+    var old = document.getElementById("sbToast");
+    if (old) old.parentNode.removeChild(old);
+    var el = document.createElement("div");
+    el.id = "sbToast"; el.className = "sb-toast"; el.setAttribute("role", "status");
+    el.innerHTML = '<span>Task added</span><span class="sb-toast-dot">\u00b7</span><button type="button" class="sb-toast-undo">Undo</button>';
+    el.querySelector(".sb-toast-undo").addEventListener("click", function () {
+      hideSbToast(el);
+      // only if that save is still the latest change, and we're still on Home
+      if (route !== "schedulebeta" || scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1] !== step) return;
+      undoScheduleBeta();
+      scheduleBetaViewDate = dayK;
+      var rows = scheduleBetaRows(state, dayK), bi = -1;
+      rows.some(function (r, i) { if (!r.time && !r.text) { bi = i; return true; } return false; });
+      if (bi < 0) { render(); return; }
+      scheduleBetaDraft = draft;
+      scheduleBetaInsertAfter = -1; scheduleBetaExpandedIdx = bi; scheduleBetaAgoN = 0;
+      render();
+    });
+    document.body.appendChild(el);
+    el.offsetWidth; // let the starting position paint, then slide in
+    el.classList.add("show");
+    clearTimeout(sbToastTimer);
+    sbToastTimer = setTimeout(function () { hideSbToast(el); }, 6000);
   }
   function queueMutation(mutateFn) {
     var sbPre = (route === "schedulebeta" && !scheduleBetaUndoing)
@@ -2957,6 +3004,7 @@
   // fixed panel; mirrors how a Home timeline entry expands in place
   function scheduleBetaEditFormHtml(row, i) {
     var isNew = !row.time && !row.text;
+    if (isNew && scheduleBetaDraft) { row = scheduleBetaDraft; scheduleBetaDraft = null; }
     var form = '<div class="panel schedulebeta-edit" data-idx="' + i + '">' +
         (isNew ? '<div class="sb-sheet-head"><div class="sb-sheet-title">New task</div>' +
           '<button type="button" class="iconbtn sb-sheet-close" data-act="sbe-cancel" aria-label="Close"><i data-lucide="x"></i></button></div>' : "") +
@@ -4818,7 +4866,13 @@
       var nt = taskEl3.value.trim(), nc = catEl3.value.trim();
       if (nc && editBox3.dataset.newCat && editBox3.dataset.newCat === nc) addCategoryOnly(nc);
       if (nc && nt && editBox3.dataset.newTask && editBox3.dataset.newTask === nt) addTaskCatalog(nt, nc);
+      var wasBlank = !!editBox3.closest(".sb-sheet");
+      var topBefore = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
       saveScheduleBetaRow(idx3, t3, taskEl3.value, catEl3.value);
+      var topAfter = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
+      if (wasBlank && topAfter && topAfter !== topBefore) {
+        showTaskAddedToast({ time: t3, text: taskEl3.value, category: catEl3.value }, scheduleBetaViewDate, topAfter);
+      }
       return;
     }
 
