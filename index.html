@@ -679,6 +679,13 @@
   .sb-toast-dot { opacity: 0.5; }
   .sb-toast-undo { border: 0; background: none; color: #7fd6cf; font: inherit; font-weight: 700; cursor: pointer; padding: 0.2rem 0.3rem; }
   @media (max-width: 600px) { .sb-toast { left: 0.8rem; justify-content: space-between; } }
+  .dur-opts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .dur-opt {
+    flex: 1 1 3rem; min-height: 3rem; border: 0; border-radius: 10px; font: inherit; font-weight: 600;
+    background: rgba(127, 150, 170, 0.18); color: var(--ink); cursor: pointer;
+  }
+  .dur-opt.active { background: var(--accent); color: var(--accent-ink); }
+  .dur-custom { flex: 1 1 4.5rem; min-width: 4.5rem; text-align: center; }
   .sb-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
   /* the new-task inputs: solid white with black text (also in dark mode) */
   .sb-sheet input[type="text"] { background: #fff; color: #111; border: 1px solid #cfd8dc; -webkit-text-fill-color: #111; }
@@ -2964,7 +2971,12 @@
       (includeDuration ?
         '<div class="field">' +
           '<label class="lbl"><i data-lucide="hourglass"></i>Duration</label>' +
-          '<input type="text" class="' + prefix + '-dur" inputmode="numeric" placeholder="e.g. 30m" aria-label="Duration">' +
+          '<div class="dur-opts">' +
+            [5, 10, 15, 20, 25, 30].map(function (n) {
+              return '<button type="button" class="dur-opt" data-act="' + prefix + '-dur-pick" data-min="' + n + '">' + n + "m</button>";
+            }).join("") +
+            '<input type="text" class="dur-custom ' + prefix + '-dur" inputmode="numeric" enterkeyhint="next" placeholder="min" aria-label="Duration in minutes, or type your own">' +
+          "</div>" +
         "</div>" : "") +
       '<div class="field">' +
         '<label class="lbl"><i data-lucide="zap"></i>Tasks</label>' +
@@ -3041,12 +3053,19 @@
   // the insert form's Duration field only — the per-row edit form has none —
   // gets prefilled with the task's set default the moment the task is
   // picked (chip or autocomplete), as long as Duration isn't already typed
+  // highlight whichever duration button matches what's in the Duration field
+  function syncDurOpts(editBox) {
+    var durEl = editBox.querySelector(".sbi-dur");
+    if (!durEl) return;
+    var v = Math.round(parseDuration(durEl.value)) || 0;
+    editBox.querySelectorAll(".dur-opt").forEach(function (b) { b.classList.toggle("active", +b.dataset.min === v); });
+  }
   function fillScheduleBetaDefaultDur(editBox, prefix, taskName, catName) {
     if (prefix !== "sbi") return;
     var durEl = editBox.querySelector(".sbi-dur");
     if (!durEl || durEl.value.trim()) return;
     var dd = state.taskDefaultDur[taskKey(catName || "", taskName)];
-    if (dd) durEl.value = fmtMins(dd);
+    if (dd) { durEl.value = fmtMins(dd); syncDurOpts(editBox); }
   }
   function saveScheduleBetaForm(editBox) {
     var sv = editBox.querySelector('[data-act="sbe-save"], [data-act="schedulebeta-insert-save"]');
@@ -3286,6 +3305,7 @@
       });
       // Enter on Duration: save if task + category are already there, else on to Tasks
       var durEl0 = editBox.querySelector(".sbi-dur");
+      if (durEl0) durEl0.addEventListener("input", function () { syncDurOpts(editBox); });
       if (durEl0) durEl0.addEventListener("keydown", function (ev) {
         if (ev.key !== "Enter") return;
         ev.preventDefault();
@@ -4904,6 +4924,15 @@
       return;
     }
 
+    var durOpt = ev.target.closest(".dur-opt");
+    if (durOpt) {
+      var dBox = durOpt.closest(".schedulebeta-edit");
+      dBox.querySelector(".sbi-dur").value = durOpt.dataset.min + "m";
+      syncDurOpts(dBox);
+      // duration is set — on to the task field
+      dBox.querySelector(".sbi-task").focus();
+      return;
+    }
     var fab = ev.target.closest("#sbFab");
     if (fab) {
       scheduleBetaInsertAfter = -1;
