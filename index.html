@@ -2994,6 +2994,10 @@
     var dd = state.taskDefaultDur[taskKey(catName || "", taskName)];
     if (dd) durEl.value = fmtMins(dd);
   }
+  function saveScheduleBetaForm(editBox) {
+    var sv = editBox.querySelector('[data-act="sbe-save"]');
+    if (sv) sv.click();
+  }
   function attachScheduleBetaFormAc(editBox, prefix) {
     var taskEl = editBox.querySelector("." + prefix + "-task");
     var catEl = editBox.querySelector("." + prefix + "-category");
@@ -3006,6 +3010,9 @@
       taskEl.value = name;
       if (cat) catEl.value = cat;
       fillScheduleBetaDefaultDur(editBox, prefix, name, cat || catEl.value);
+      // a saved task already knows its category — in the new-task sheet that's
+      // everything needed, so save straight away
+      if (cat && prefix === "sbe" && editBox.closest(".sb-sheet")) { saveScheduleBetaForm(editBox); return; }
       catEl.focus();
     }, function () { catEl.focus(); }, "always", canAdd ? function (name) {
       editBox.dataset.newTask = name;
@@ -4739,6 +4746,8 @@
       } else {
         editBoxC.querySelector("." + pC + "-category").value = formChip.dataset.name;
       }
+      // a task chip that already has a category completes the new-task sheet: save it
+      if (pC === "sbe" && cat && formChip.closest(".sbe-task-chips") && editBoxC.closest(".sb-sheet")) { saveScheduleBetaForm(editBoxC); return; }
       // tapping a chip steals focus from the field, so Enter would go nowhere —
       // hand focus back to the category field so Enter saves
       if (pC === "sbe") editBoxC.querySelector(".sbe-category").focus();
