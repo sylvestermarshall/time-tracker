@@ -2899,7 +2899,7 @@
           '<input type="text" class="time-in ' + prefix + '-time" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="5" ' +
             'placeholder="0930" aria-label="Start time, 24-hour, type four digits" value="' + escapeHtml(row.time) + '">' +
           '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-now">Now</button>' +
-          '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-ago" title="Tap to step back a minute at a time">1 min ago</button>' +
+          '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-ago" title="Tap to step back a minute at a time (up to 10)">-1</button>' +
         "</div>" +
       "</div>" +
       (includeDuration ?
@@ -4673,15 +4673,15 @@
       var nowBox = nowBtn.closest(".schedulebeta-edit");
       nowBox.querySelector("." + p1 + "-time").value = nowHHMM();
       scheduleBetaAgoN = 0;
-      nowBox.querySelector('[data-act="' + p1 + '-ago"]').textContent = "1 min ago";
+      nowBox.querySelector('[data-act="' + p1 + '-ago"]').textContent = "-1";
       return;
     }
     var agoBtnEl = ev.target.closest('[data-act="sbe-ago"], [data-act="sbi-ago"]');
     if (agoBtnEl) {
       var p2 = agoBtnEl.dataset.act.split("-")[0];
-      scheduleBetaAgoN = (scheduleBetaAgoN % 3) + 1;
+      scheduleBetaAgoN = (scheduleBetaAgoN % 10) + 1;
       agoBtnEl.closest(".schedulebeta-edit").querySelector("." + p2 + "-time").value = hhmmMinsAgo(scheduleBetaAgoN);
-      agoBtnEl.textContent = scheduleBetaAgoN + " min ago";
+      agoBtnEl.textContent = "-" + scheduleBetaAgoN;
       return;
     }
     var taskClearBtn = ev.target.closest('[data-act="sbe-task-clear"], [data-act="sbi-task-clear"]');
