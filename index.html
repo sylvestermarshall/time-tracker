@@ -3084,6 +3084,10 @@
     if (dd) { durEl.value = fmtMins(dd); syncDurOpts(editBox); }
   }
   // task-first insert form: after task/category, on to the start time
+  function insertDurationSet(editBox) {
+    var de = editBox.querySelector(".sbi-dur");
+    return !!(de && Math.round(parseDuration(de.value)) > 0);
+  }
   function focusInsertTime(editBox) {
     var te = editBox.querySelector(".sbi-time");
     if (te) { te.focus(); te.select(); }
@@ -3365,6 +3369,8 @@
           var t = normTime(digits);
           if (t) {
             sbTimeEl.value = t;
+            // insert form: a duration that's already set (task default) means we're done
+            if (prefix === "sbi" && insertDurationSet(editBox)) { saveScheduleBetaForm(editBox); return; }
             var nextEl = editBox.querySelector(sbNextSel);
             if (nextEl) nextEl.focus();
           }
@@ -3378,12 +3384,15 @@
         ev.preventDefault();
         var t = normTime(sbTimeEl.value);
         if (t) sbTimeEl.value = t;
+        if (prefix === "sbi" && insertDurationSet(editBox)) { saveScheduleBetaForm(editBox); return; }
         var nx = editBox.querySelector(sbNextSel);
         if (nx) nx.focus();
       });
       // Enter on Duration: save if task + category are already there, else on to Tasks
       var durEl0 = editBox.querySelector(".sbi-dur");
       if (durEl0) durEl0.addEventListener("input", function () { syncDurOpts(editBox); });
+      // tapping into a filled Duration selects it, so typing replaces instead of appending
+      if (durEl0) durEl0.addEventListener("focus", function () { durEl0.select(); });
       if (durEl0) durEl0.addEventListener("keydown", function (ev) {
         if (ev.key !== "Enter") return;
         ev.preventDefault();
