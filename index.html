@@ -3252,12 +3252,15 @@
         sbTimeEl.value = v.replace(/[-\u2212\u2013\u2014\s]/g, "");
         var shortcut = editBox.querySelector('[data-act="' + (scheduleBetaInsertAfter !== -1 ? "sbi" : "sbe") + (isMinus ? "-ago" : "-now") + '"]');
         if (shortcut) shortcut.click();
+        // after "-" stay in the field so it can be pressed again; Enter moves on
+        if (isMinus) sbTimeEl.dataset.stay = "1";
       }, true);
       // same as the home log form's time field: once 4 digits are in, jump
       // ahead automatically instead of making you tap the next field —
       // insert's form has a Duration field right after time, edit's doesn't
       var sbNextSel = prefix === "sbi" ? ".sbi-dur" : "." + prefix + "-task";
       sbTimeEl.addEventListener("input", function () {
+        if (sbTimeEl.dataset.stay) { delete sbTimeEl.dataset.stay; return; }
         var digits = sbTimeEl.value.replace(/\D/g, "");
         if (digits.length === 4) {
           var t = normTime(digits);
