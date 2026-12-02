@@ -661,6 +661,8 @@
     animation: sbSlideUp 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .sb-sheet .panel { border: 0; box-shadow: none; padding: 0; background: none; }
+  /* the -Nm chip keeps one fixed width whatever the number */
+  [data-act$="-ago"] { min-width: 4.2rem; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
   .sb-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
   /* the new-task inputs: solid white with black text (also in dark mode) */
   .sb-sheet input[type="text"] { background: #fff; color: #111; border: 1px solid #cfd8dc; -webkit-text-fill-color: #111; }
@@ -2903,7 +2905,7 @@
           '<input type="text" class="time-in ' + prefix + '-time" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="5" ' +
             'placeholder="0930" aria-label="Start time, 24-hour, type four digits" value="' + escapeHtml(row.time) + '">' +
           '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-now">Now</button>' +
-          '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-ago" title="Tap to step back a minute at a time (up to 10)">-1</button>' +
+          '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-ago" title="Tap to step back a minute at a time (up to 5)">-1m</button>' +
         "</div>" +
       "</div>" +
       (includeDuration ?
@@ -4716,15 +4718,15 @@
       var nowBox = nowBtn.closest(".schedulebeta-edit");
       nowBox.querySelector("." + p1 + "-time").value = nowHHMM();
       scheduleBetaAgoN = 0;
-      nowBox.querySelector('[data-act="' + p1 + '-ago"]').textContent = "-1";
+      nowBox.querySelector('[data-act="' + p1 + '-ago"]').textContent = "-1m";
       return;
     }
     var agoBtnEl = ev.target.closest('[data-act="sbe-ago"], [data-act="sbi-ago"]');
     if (agoBtnEl) {
       var p2 = agoBtnEl.dataset.act.split("-")[0];
-      scheduleBetaAgoN = (scheduleBetaAgoN % 10) + 1;
+      scheduleBetaAgoN = (scheduleBetaAgoN % 5) + 1;
       agoBtnEl.closest(".schedulebeta-edit").querySelector("." + p2 + "-time").value = hhmmMinsAgo(scheduleBetaAgoN);
-      agoBtnEl.textContent = "-" + scheduleBetaAgoN;
+      agoBtnEl.textContent = "-" + scheduleBetaAgoN + "m";
       return;
     }
     var taskClearBtn = ev.target.closest('[data-act="sbe-task-clear"], [data-act="sbi-task-clear"]');
