@@ -661,6 +661,9 @@
   }
   .sb-sheet .panel { border: 0; box-shadow: none; padding: 0; background: none; }
   .sb-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
+  /* the new-task inputs: solid white with black text (also in dark mode) */
+  .sb-sheet input[type="text"] { background: #fff; color: #111; border: 1px solid #cfd8dc; -webkit-text-fill-color: #111; }
+  .sb-sheet input[type="text"]::placeholder { color: #7b8794; -webkit-text-fill-color: #7b8794; }
   .sb-sheet-title { font-size: 1.15rem; font-weight: 700; }
   @keyframes sbSlideUp { from { transform: translateY(100%); } to { transform: none; } }
   @keyframes sbFade { from { opacity: 0; } to { opacity: 1; } }
