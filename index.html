@@ -2447,23 +2447,25 @@
   }
 
   function taskGoalsHtml() {
+    // only the tasks you've set up under a category (Menu → Categories),
+    // not every task name that ever appeared in a log
     var dur = entryDurations();
-    var byCat = {};
+    var stats = {};
     state.entries.forEach(function (e) {
       if (e.stop || !e.task) return;
-      var cat = e.category || "—";
-      var bucket = byCat[cat] || (byCat[cat] = {});
-      var t = bucket[e.task] || (bucket[e.task] = { count: 0, ms: 0 });
+      var k = taskKey(e.category || "", e.task);
+      var t = stats[k] || (stats[k] = { count: 0, ms: 0 });
       t.count++; t.ms += dur[e.id] || 0;
     });
-    // saved tasks that haven't been logged yet belong here too
+    var byCat = {};
     Object.keys(state.taskCatalog).forEach(function (tn) {
-      var cat = state.taskCatalog[tn] || "—";
+      var cat = state.taskCatalog[tn];
+      if (!cat || isDeletedLabel(cat)) return;
       var bucket = byCat[cat] || (byCat[cat] = {});
-      if (!bucket[tn]) bucket[tn] = { count: 0, ms: 0 };
+      bucket[tn] = stats[taskKey(cat, tn)] || { count: 0, ms: 0 };
     });
     var cats = Object.keys(byCat).sort(function (a, b) { return a.localeCompare(b); });
-    if (!cats.length) return '<p class="goals-empty">No tasks yet.</p>';
+    if (!cats.length) return '<p class="goals-empty">No tasks yet — add tasks under a category in Menu → Categories.</p>';
 
     return '<p class="goals-intro">How long each task normally takes. Set it here and picking that task in the insert form fills its Duration in for you — e.g. <code>15m</code>, <code>1h</code>.</p>' +
       cats.map(function (cat) {
@@ -2478,7 +2480,7 @@
             var mins = Math.round(info.ms / 60000);
             return '<div class="goal-row" data-cat="' + escapeHtml(cat) + '" data-task="' + escapeHtml(tn) + '">' +
               '<span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(tn) + "</span>" +
-                '<span class="task-meta">' + (info.count ? "×" + info.count + (mins ? " · " + fmtMins(mins) : "") : "not logged yet") + "</span></span>" +
+                '<span class="task-meta">' + (info.count ? "×" + info.count + (mins ? " · " + fmtMins(mins) : "") : "") + "</span></span>" +
               '<input type="text" class="goal-input default-dur" inputmode="text" autocomplete="off" placeholder="—" ' +
                 'title="Default duration — prefills Schedule Beta’s insert Duration" value="' +
                 (dd ? escapeHtml(fmtMins(dd)) : "") + '">' +
