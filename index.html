@@ -3242,6 +3242,17 @@
       var prefix = scheduleBetaInsertAfter !== -1 ? "sbi" : "sbe";
       var sbTimeEl = editBox.querySelector("." + prefix + "-time");
       attachTimeInput(sbTimeEl);
+      // keyboard shortcuts in the time field: "-" steps back a minute like the
+      // -Nm chip, and the space key acts as Now. (Capture phase, so it runs
+      // before attachTimeInput strips every non-digit character.)
+      sbTimeEl.addEventListener("input", function () {
+        var v = sbTimeEl.value;
+        var isMinus = /[-\u2212\u2013\u2014]/.test(v), isSpace = /\s/.test(v);
+        if (!isMinus && !isSpace) return;
+        sbTimeEl.value = v.replace(/[-\u2212\u2013\u2014\s]/g, "");
+        var shortcut = editBox.querySelector('[data-act="' + (scheduleBetaInsertAfter !== -1 ? "sbi" : "sbe") + (isMinus ? "-ago" : "-now") + '"]');
+        if (shortcut) shortcut.click();
+      }, true);
       // same as the home log form's time field: once 4 digits are in, jump
       // ahead automatically instead of making you tap the next field —
       // insert's form has a Duration field right after time, edit's doesn't
