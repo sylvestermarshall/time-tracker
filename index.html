@@ -2958,7 +2958,7 @@
   // never collide if both happened to render at once.
   function scheduleBetaFormFieldsHtml(prefix, row, includeDuration) {
     row = row || { time: "", text: "", category: "" };
-    return (
+    var timeH = (
       '<div class="field">' +
         '<label class="lbl"><i data-lucide="clock"></i>Start time</label>' +
         '<div class="time-wrap">' +
@@ -2967,8 +2967,8 @@
           '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-now">Now</button>' +
           '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-ago" title="Tap to step back a minute at a time (up to 5)">-1m</button>' +
         "</div>" +
-      "</div>" +
-      (includeDuration ?
+      "</div>");
+    var durH = (includeDuration ?
         '<div class="field">' +
           '<label class="lbl"><i data-lucide="hourglass"></i>Duration</label>' +
           '<div class="dur-opts">' +
@@ -2977,8 +2977,8 @@
             }).join("") +
             '<input type="text" class="dur-custom ' + prefix + '-dur" inputmode="numeric" enterkeyhint="next" placeholder="min" aria-label="Duration in minutes, or type your own">' +
           "</div>" +
-        "</div>" : "") +
-      '<div class="field">' +
+        "</div>" : "");
+    var taskH = ('<div class="field">' +
         '<label class="lbl"><i data-lucide="zap"></i>Tasks</label>' +
         '<div class="chip-row ' + prefix + '-task-chips"></div>' +
         '<div class="input-clear-wrap">' +
@@ -2987,18 +2987,19 @@
           '<button type="button" class="field-clear" data-act="' + prefix + '-task-clear" aria-label="Clear tasks field" tabindex="-1">&times;</button>' +
         "</div>" +
         '<div class="ac-list ' + prefix + '-task-ac" hidden></div>' +
-      "</div>" +
-      '<div class="field">' +
+      "</div>");
+    var catH = ('<div class="field">' +
         '<label class="lbl"><i data-lucide="layout-grid"></i>Category</label>' +
         '<div class="chip-row ' + prefix + '-category-chips"></div>' +
         '<div class="input-clear-wrap">' +
-          '<input type="text" enterkeyhint="done" class="' + prefix + '-category" placeholder="e.g. Work" value="' + escapeHtml(row.category || "") + '" ' +
+          '<input type="text" enterkeyhint="' + (prefix === "sbi" ? "next" : "done") + '" class="' + prefix + '-category" placeholder="e.g. Work" value="' + escapeHtml(row.category || "") + '" ' +
             'role="combobox" aria-autocomplete="list" aria-expanded="false">' +
           '<button type="button" class="field-clear" data-act="' + prefix + '-category-clear" aria-label="Clear category field" tabindex="-1">&times;</button>' +
         "</div>" +
         '<div class="ac-list ' + prefix + '-category-ac" hidden></div>' +
-      "</div>"
-    );
+      "</div>");
+    // inserting a task: task → category → start time → duration; everything else: time first
+    return prefix === "sbi" ? taskH + catH + timeH + durH : timeH + durH + taskH + catH;
   }
   // the mid-list "insert a task after this row" form — same rich fields as
   // the per-row edit form, plus the duration the plain edit doesn't need
@@ -3067,6 +3068,11 @@
     var dd = state.taskDefaultDur[taskKey(catName || "", taskName)];
     if (dd) { durEl.value = fmtMins(dd); syncDurOpts(editBox); }
   }
+  // task-first insert form: after task/category, on to the start time
+  function focusInsertTime(editBox) {
+    var te = editBox.querySelector(".sbi-time");
+    if (te) { te.focus(); te.select(); }
+  }
   function saveScheduleBetaForm(editBox) {
     var sv = editBox.querySelector('[data-act="sbe-save"], [data-act="schedulebeta-insert-save"]');
     if (sv) sv.click();
@@ -3079,12 +3085,15 @@
     var canAdd = true;
     wireCategoryAc(catEl, editBox.querySelector("." + prefix + "-category-ac"), function (name) {
         catEl.value = name;
-        // in the new-task sheet, choosing the category is the last step: save
-        if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
+        // new-task sheet: choosing the category is the last step, so save.
+        // (insert sheet is task-first: on to the start time instead)
+        if (prefix === "sbi") focusInsertTime(editBox);
+        else if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
       },
       canAdd ? function (name) {
         editBox.dataset.newCat = name;
-        if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
+        if (prefix === "sbi") focusInsertTime(editBox);
+        else if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
       } : null, true);
     wireTaskAc(taskEl, editBox.querySelector("." + prefix + "-task-ac"), function (name, cat) {
       taskEl.value = name;
@@ -3092,6 +3101,7 @@
       fillScheduleBetaDefaultDur(editBox, prefix, name, cat || catEl.value);
       // a saved task already knows its category — in the new-task sheet that's
       // everything needed, so save straight away
+      if (prefix === "sbi") { if (cat) focusInsertTime(editBox); else catEl.focus(); return; }
       if (cat && editBox.closest(".sb-sheet")) { saveScheduleBetaForm(editBox); return; }
       catEl.focus();
     }, function () { catEl.focus(); }, "always", canAdd ? function (name) {
@@ -3105,7 +3115,7 @@
     catEl.addEventListener("keydown", function (ev) {
       if (ev.key !== "Enter" || ev.defaultPrevented) return;
       ev.preventDefault();
-      saveScheduleBetaForm(editBox);
+      if (prefix === "sbi") focusInsertTime(editBox); else saveScheduleBetaForm(editBox);
     });
   }
   // ---- "Not recorded": fill the stretch since the last task, up to right now ----
@@ -3309,11 +3319,10 @@
       if (durEl0) durEl0.addEventListener("keydown", function (ev) {
         if (ev.key !== "Enter") return;
         ev.preventDefault();
-        var te = editBox.querySelector(".sbi-task"), ce = editBox.querySelector(".sbi-category");
-        if (te.value.trim() && ce.value.trim()) saveScheduleBetaForm(editBox); else te.focus();
+        saveScheduleBetaForm(editBox);
       });
-      if (editBox.closest(".sb-sheet")) { sbTimeEl.focus(); sbTimeEl.select(); }
-      else if (prefix === "sbi") durEl0.focus();
+      if (prefix === "sbi") editBox.querySelector(".sbi-task").focus();
+      else if (editBox.closest(".sb-sheet")) { sbTimeEl.focus(); sbTimeEl.select(); }
     }
   }
 
@@ -4849,6 +4858,12 @@
         editBoxC.querySelector("." + pC + "-category").value = formChip.dataset.name;
       }
       // a task chip that already has a category completes the new-task sheet: save it
+      if (pC === "sbi") {
+        // task-first insert: task → category → time
+        if (formChip.closest(".sbi-category-chips") || cat) focusInsertTime(editBoxC);
+        else editBoxC.querySelector(".sbi-category").focus();
+        return;
+      }
       if (cat && formChip.closest("." + pC + "-task-chips") && editBoxC.closest(".sb-sheet")) { saveScheduleBetaForm(editBoxC); return; }
       if (formChip.closest("." + pC + "-category-chips") && editBoxC.closest(".sb-sheet")) { saveScheduleBetaForm(editBoxC); return; }
       // tapping a chip steals focus from the field, so Enter would go nowhere —
@@ -4929,8 +4944,8 @@
       var dBox = durOpt.closest(".schedulebeta-edit");
       dBox.querySelector(".sbi-dur").value = durOpt.dataset.min + "m";
       syncDurOpts(dBox);
-      // duration is set — on to the task field
-      dBox.querySelector(".sbi-task").focus();
+      // duration is the last step of the insert form: save
+      saveScheduleBetaForm(dBox);
       return;
     }
     var fab = ev.target.closest("#sbFab");
