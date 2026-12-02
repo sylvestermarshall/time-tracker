@@ -3169,10 +3169,7 @@
       if (prefix === "sbi") { if (cat) focusInsertTime(editBox); else catEl.focus(); return; }
       if (cat && editBox.closest(".sb-sheet")) { saveScheduleBetaForm(editBox); return; }
       catEl.focus();
-    }, function () { catEl.focus(); }, "always", canAdd ? function (name) {
-      editBox.dataset.newTask = name;
-      catEl.focus();
-    } : null);
+    }, function () { catEl.focus(); }, "always");
     // Enter on an empty task field still moves on; Enter on category saves
     taskEl.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter" && !ev.defaultPrevented) { ev.preventDefault(); catEl.focus(); }
