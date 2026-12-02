@@ -3143,7 +3143,23 @@
         editBox.dataset.newCat = name;
         if (prefix === "sbi") focusInsertTime(editBox);
         else if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
-      } : null, true);
+      } : null, true, {
+        // the typed task, if it isn't saved under a category yet
+        getTask: function () {
+          var t = taskEl.value.trim();
+          if (!t) return "";
+          return Object.keys(state.taskCatalog).some(function (k) { return k.toLowerCase() === t.toLowerCase(); }) ? "" : t;
+        },
+        // "+ Add task to category": remember both, then carry on as if the category was chosen
+        onAdd: function (typedCat) {
+          var cat = resolveCategoryName(typedCat);
+          catEl.value = cat;
+          editBox.dataset.newCat = cat;
+          editBox.dataset.newTask = taskEl.value.trim();
+          if (prefix === "sbi") focusInsertTime(editBox);
+          else if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
+        }
+      });
     wireTaskAc(taskEl, editBox.querySelector("." + prefix + "-task-ac"), function (name, cat) {
       taskEl.value = name;
       if (cat) catEl.value = cat;
@@ -4499,19 +4515,28 @@
   function newItemHtml(typed, noun) {
     return '<div class="ac-item ac-new" data-new="1"><span>+ Use \u201c' + escapeHtml(typed) + '\u201d as a new ' + noun + "</span></div>";
   }
-  function wireCategoryAc(input, list, onPick, onAddNew, autoFirst) {
+  // the saved category matching typed text (any casing), else the text itself
+  function resolveCategoryName(typed) {
+    typed = (typed || "").trim();
+    return manageableCategories().filter(function (c) { return c.toLowerCase() === typed.toLowerCase(); })[0] || typed;
+  }
+  function wireCategoryAc(input, list, onPick, onAddNew, autoFirst, taskOffer) {
     var active = -1;
     function show() {
       var m = categoryMatches(input.value);
       var typed = input.value.trim();
       var offerNew = onAddNew && typed && !manageableCategories().some(function (c) { return c.toLowerCase() === typed.toLowerCase(); });
-      if (!m.length && !offerNew) { hide(); return; }
+      // a task that isn't saved under any category yet can be saved under the typed one
+      var offerTask = taskOffer && typed ? taskOffer.getTask() : "";
+      if (!m.length && !offerNew && !offerTask) { hide(); return; }
       // with autoFirst, the top match is pre-highlighted (only once something is typed)
       active = autoFirst && typed && m.length ? 0 : -1;
       list.innerHTML = m.map(function (x, i) {
         return '<div class="ac-item' + (i === active ? " active" : "") + '" data-i="' + i + '" data-name="' + escapeHtml(x.name) + '">' +
           escapeHtml(x.name) + (x.count ? '<span class="cnt">' + x.count + "×</span>" : "") + "</div>";
-      }).join("") + (offerNew ? newItemHtml(typed, "category") : "");
+      }).join("") + (offerNew ? newItemHtml(typed, "category") : "") +
+        (offerTask ? '<div class="ac-item ac-new" data-newtask="1"><span>+ Add \u201c' + escapeHtml(offerTask) + '\u201d to \u201c' +
+          escapeHtml(resolveCategoryName(typed)) + '\u201d</span></div>' : "");
       list.hidden = false;
       input.setAttribute("aria-expanded", "true");
     }
@@ -4526,7 +4551,8 @@
       else if (ev.key === "ArrowUp") { ev.preventDefault(); active = Math.max(active - 1, 0); }
       else if (ev.key === "Enter" && active >= 0) {
         ev.preventDefault();
-        if (items[active].dataset.new) onAddNew(input.value.trim()); else onPick(items[active].dataset.name);
+        if (items[active].dataset.newtask) taskOffer.onAdd(input.value.trim());
+        else if (items[active].dataset.new) onAddNew(input.value.trim()); else onPick(items[active].dataset.name);
         hide(); return;
       }
       else if (ev.key === "Escape") { hide(); return; }
@@ -4537,7 +4563,8 @@
       var item = ev.target.closest(".ac-item");
       if (!item) return;
       ev.preventDefault();
-      if (item.dataset.new) onAddNew(input.value.trim()); else onPick(item.dataset.name);
+      if (item.dataset.newtask) taskOffer.onAdd(input.value.trim());
+      else if (item.dataset.new) onAddNew(input.value.trim()); else onPick(item.dataset.name);
       hide();
     });
     return hide;
