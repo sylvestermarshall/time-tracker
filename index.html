@@ -3004,8 +3004,15 @@
     // "+ Use X as a new task/category": remembered here, saved into the
     // catalog/category list when the task itself is saved
     var canAdd = prefix === "sbe";
-    wireCategoryAc(catEl, editBox.querySelector("." + prefix + "-category-ac"), function (name) { catEl.value = name; },
-      canAdd ? function (name) { editBox.dataset.newCat = name; } : null, true);
+    wireCategoryAc(catEl, editBox.querySelector("." + prefix + "-category-ac"), function (name) {
+        catEl.value = name;
+        // in the new-task sheet, choosing the category is the last step: save
+        if (prefix === "sbe" && editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
+      },
+      canAdd ? function (name) {
+        editBox.dataset.newCat = name;
+        if (editBox.closest(".sb-sheet")) saveScheduleBetaForm(editBox);
+      } : null, true);
     wireTaskAc(taskEl, editBox.querySelector("." + prefix + "-task-ac"), function (name, cat) {
       taskEl.value = name;
       if (cat) catEl.value = cat;
@@ -4748,6 +4755,7 @@
       }
       // a task chip that already has a category completes the new-task sheet: save it
       if (pC === "sbe" && cat && formChip.closest(".sbe-task-chips") && editBoxC.closest(".sb-sheet")) { saveScheduleBetaForm(editBoxC); return; }
+      if (pC === "sbe" && formChip.closest(".sbe-category-chips") && editBoxC.closest(".sb-sheet")) { saveScheduleBetaForm(editBoxC); return; }
       // tapping a chip steals focus from the field, so Enter would go nowhere —
       // hand focus back to the category field so Enter saves
       if (pC === "sbe") editBoxC.querySelector(".sbe-category").focus();
