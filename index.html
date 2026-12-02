@@ -181,6 +181,7 @@
     display: flex; justify-content: space-between; gap: 0.5rem;
   }
   .ac-item:hover, .ac-item.active { background: var(--accent-soft); color: var(--accent); }
+  .ac-item.ac-new { color: var(--accent); font-weight: 600; border-top: 1px solid var(--line-soft); }
   .ac-item .cnt { color: var(--ink-faint); font-size: 0.78rem; }
 
   /* quick-pick chips: most-used tasks/categories, tap instead of typing */
@@ -2996,13 +2997,20 @@
   function attachScheduleBetaFormAc(editBox, prefix) {
     var taskEl = editBox.querySelector("." + prefix + "-task");
     var catEl = editBox.querySelector("." + prefix + "-category");
-    wireCategoryAc(catEl, editBox.querySelector("." + prefix + "-category-ac"), function (name) { catEl.value = name; });
+    // "+ Use X as a new task/category": remembered here, saved into the
+    // catalog/category list when the task itself is saved
+    var canAdd = prefix === "sbe";
+    wireCategoryAc(catEl, editBox.querySelector("." + prefix + "-category-ac"), function (name) { catEl.value = name; },
+      canAdd ? function (name) { editBox.dataset.newCat = name; } : null);
     wireTaskAc(taskEl, editBox.querySelector("." + prefix + "-task-ac"), function (name, cat) {
       taskEl.value = name;
       if (cat) catEl.value = cat;
       fillScheduleBetaDefaultDur(editBox, prefix, name, cat || catEl.value);
       catEl.focus();
-    }, function () { catEl.focus(); });
+    }, function () { catEl.focus(); }, false, canAdd ? function (name) {
+      editBox.dataset.newTask = name;
+      catEl.focus();
+    } : null);
     // Enter on an empty task field still moves on; Enter on category saves
     taskEl.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter" && !ev.defaultPrevented) { ev.preventDefault(); catEl.focus(); }
@@ -4291,16 +4299,23 @@
   // wires an input + its .ac-list sibling into a category dropdown;
   // onPick(name) runs when a suggestion is chosen (click or Enter). Returns
   // a hide() function callers can use to dismiss the list from elsewhere.
-  function wireCategoryAc(input, list, onPick) {
+  // onAddNew (optional): adds a "+ Use "X" as a new category" row at the bottom
+  // of the list when the typed text isn't already a saved category
+  function newItemHtml(typed, noun) {
+    return '<div class="ac-item ac-new" data-new="1"><span>+ Use \u201c' + escapeHtml(typed) + '\u201d as a new ' + noun + "</span></div>";
+  }
+  function wireCategoryAc(input, list, onPick, onAddNew) {
     var active = -1;
     function show() {
       var m = categoryMatches(input.value);
-      if (!m.length) { hide(); return; }
+      var typed = input.value.trim();
+      var offerNew = onAddNew && typed && !manageableCategories().some(function (c) { return c.toLowerCase() === typed.toLowerCase(); });
+      if (!m.length && !offerNew) { hide(); return; }
       active = -1;
       list.innerHTML = m.map(function (x, i) {
         return '<div class="ac-item" data-i="' + i + '" data-name="' + escapeHtml(x.name) + '">' +
           escapeHtml(x.name) + (x.count ? '<span class="cnt">' + x.count + "×</span>" : "") + "</div>";
-      }).join("");
+      }).join("") + (offerNew ? newItemHtml(typed, "category") : "");
       list.hidden = false;
       input.setAttribute("aria-expanded", "true");
     }
@@ -4313,7 +4328,11 @@
       var items = list.querySelectorAll(".ac-item");
       if (ev.key === "ArrowDown") { ev.preventDefault(); active = Math.min(active + 1, items.length - 1); }
       else if (ev.key === "ArrowUp") { ev.preventDefault(); active = Math.max(active - 1, 0); }
-      else if (ev.key === "Enter" && active >= 0) { ev.preventDefault(); onPick(items[active].dataset.name); hide(); return; }
+      else if (ev.key === "Enter" && active >= 0) {
+        ev.preventDefault();
+        if (items[active].dataset.new) onAddNew(input.value.trim()); else onPick(items[active].dataset.name);
+        hide(); return;
+      }
       else if (ev.key === "Escape") { hide(); return; }
       else return;
       items.forEach(function (el, i) { el.classList.toggle("active", i === active); });
@@ -4322,7 +4341,7 @@
       var item = ev.target.closest(".ac-item");
       if (!item) return;
       ev.preventDefault();
-      onPick(item.dataset.name);
+      if (item.dataset.new) onAddNew(input.value.trim()); else onPick(item.dataset.name);
       hide();
     });
     return hide;
@@ -4332,20 +4351,22 @@
   // suggestion is chosen — cat is the catalog's mapped category, if any.
   // onEnterNoPick (optional) runs on Enter when nothing is highlighted, e.g.
   // to advance focus to the category field. Returns a hide() function.
-  function wireTaskAc(input, list, onPick, onEnterNoPick, autoFirst) {
+  function wireTaskAc(input, list, onPick, onEnterNoPick, autoFirst, onAddNew) {
     var active = -1;
     // autoFirst: pre-highlight the top suggestion so Enter picks it — only on
     // devices with a real pointer/keyboard, where Enter is actually usable
     var firstOn = autoFirst && window.matchMedia && matchMedia("(hover: hover)").matches;
     function show() {
       var m = taskMatches(input.value);
-      if (!m.length) { hide(); return; }
-      active = firstOn ? 0 : -1;
+      var typed = input.value.trim();
+      var offerNew = onAddNew && typed && !Object.keys(state.taskCatalog).some(function (t) { return t.toLowerCase() === typed.toLowerCase(); });
+      if (!m.length && !offerNew) { hide(); return; }
+      active = firstOn && m.length ? 0 : -1;
       list.innerHTML = m.map(function (t, i) {
         var cat = state.taskCatalog[t];
         return '<div class="ac-item' + (i === active ? " active" : "") + '" data-i="' + i + '" data-name="' + escapeHtml(t) + '" data-cat="' + escapeHtml(cat) + '">' +
           escapeHtml(t) + '<span class="cnt">' + escapeHtml(cat) + "</span></div>";
-      }).join("");
+      }).join("") + (offerNew ? newItemHtml(typed, "task") : "");
       list.hidden = false;
       input.setAttribute("aria-expanded", "true");
     }
@@ -4361,7 +4382,11 @@
       var items = list.querySelectorAll(".ac-item");
       if (ev.key === "ArrowDown") { ev.preventDefault(); active = Math.min(active + 1, items.length - 1); }
       else if (ev.key === "ArrowUp") { ev.preventDefault(); active = Math.max(active - 1, 0); }
-      else if (ev.key === "Enter" && active >= 0) { ev.preventDefault(); onPick(items[active].dataset.name, items[active].dataset.cat); hide(); return; }
+      else if (ev.key === "Enter" && active >= 0) {
+        ev.preventDefault();
+        if (items[active].dataset.new) onAddNew(input.value.trim()); else onPick(items[active].dataset.name, items[active].dataset.cat);
+        hide(); return;
+      }
       else if (ev.key === "Enter") { ev.preventDefault(); hide(); if (input.value.trim() && onEnterNoPick) onEnterNoPick(); return; }
       else if (ev.key === "Escape") { hide(); return; }
       else return;
@@ -4371,7 +4396,7 @@
       var item = ev.target.closest(".ac-item");
       if (!item) return;
       ev.preventDefault();
-      onPick(item.dataset.name, item.dataset.cat);
+      if (item.dataset.new) onAddNew(input.value.trim()); else onPick(item.dataset.name, item.dataset.cat);
       hide();
     });
     return hide;
@@ -4768,6 +4793,11 @@
       if (!t3 && !wasUntimed) { timeEl3.focus(); return; }
       if (!taskEl3.value.trim()) { taskEl3.focus(); return; }
       scheduleBetaExpandedIdx = -1;
+      // typed items the user chose to "use as new" join the saved lists, so
+      // they show up in the suggestions from now on
+      var nt = taskEl3.value.trim(), nc = catEl3.value.trim();
+      if (nc && editBox3.dataset.newCat && editBox3.dataset.newCat === nc) addCategoryOnly(nc);
+      if (nc && nt && editBox3.dataset.newTask && editBox3.dataset.newTask === nt) addTaskCatalog(nt, nc);
       saveScheduleBetaRow(idx3, t3, taskEl3.value, catEl3.value);
       return;
     }
