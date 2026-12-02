@@ -686,6 +686,17 @@
   }
   .dur-opt.active { background: var(--accent); color: var(--accent-ink); }
   .dur-custom { flex: 1.3 1 0; min-width: 0; width: 0; text-align: center; padding-left: 0.3rem; padding-right: 0.3rem; }
+  @media (hover: none) {
+    .sb-sheet .chip-row { display: none; }
+    .sb-sheet .chip-row.kb-on {
+      display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); align-content: start; justify-content: start;
+      gap: 0.45rem; overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+      position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); z-index: 60; margin: 0;
+      padding: 0.6rem 0.8rem; background: var(--surface-raised, #fff);
+      border-top: 1px solid var(--line-soft); box-shadow: 0 -4px 14px rgba(20, 35, 48, 0.18);
+    }
+    .sb-sheet .chip-row.kb-on .chip { white-space: nowrap; }
+  }
   .sb-sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; }
   /* the new-task inputs: solid white with black text (also in dark mode) */
   .sb-sheet input[type="text"] { background: #fff; color: #111; border: 1px solid #cfd8dc; -webkit-text-fill-color: #111; }
@@ -3073,6 +3084,36 @@
     var te = editBox.querySelector(".sbi-time");
     if (te) { te.focus(); te.select(); }
   }
+  // phones: the quick-pick chips float just above the keyboard (two scrolling
+  // rows, within thumb reach) while the Tasks / Category field is focused and
+  // empty — they vanish as soon as you type, so they never cover the dropdown
+  function updateKeyboardInset() {
+    var vv = window.visualViewport;
+    var kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty("--kb", kb + "px");
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", updateKeyboardInset);
+    window.visualViewport.addEventListener("scroll", updateKeyboardInset);
+  }
+  function wireKeyboardChips(editBox, prefix) {
+    ["task", "category"].forEach(function (kind) {
+      var input = editBox.querySelector("." + prefix + "-" + kind);
+      var row = editBox.querySelector("." + prefix + "-" + kind + "-chips");
+      if (!input || !row) return;
+      function sync() {
+        var on = document.activeElement === input && !input.value.trim() && row.children.length > 0;
+        if (on) updateKeyboardInset();
+        row.classList.toggle("kb-on", on);
+      }
+      input.addEventListener("focus", sync);
+      input.addEventListener("input", sync);
+      input.addEventListener("blur", function () { setTimeout(sync, 150); });
+      // tapping a chip must not pull focus (and the keyboard) away from the field
+      row.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
+      if (document.activeElement === input) sync();
+    });
+  }
   function saveScheduleBetaForm(editBox) {
     var sv = editBox.querySelector('[data-act="sbe-save"], [data-act="schedulebeta-insert-save"]');
     if (sv) sv.click();
@@ -3327,6 +3368,7 @@
       });
       attachScheduleBetaFormAc(editBox, prefix);
       renderScheduleBetaFormChips(editBox, prefix);
+      if (editBox.closest(".sb-sheet") && window.matchMedia && matchMedia("(hover: none)").matches) wireKeyboardChips(editBox, prefix);
       sbTimeEl.addEventListener("keydown", function (ev) {
         if (ev.key !== "Enter") return;
         ev.preventDefault();
