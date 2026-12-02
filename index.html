@@ -3162,6 +3162,27 @@
       menu.style.top = "auto"; menu.style.bottom = "calc(100% + 4px)";
     }
   }
+  // the new-task / insert sheet acts like a page: opening it adds a history
+  // entry, so the phone's Back button closes the sheet instead of leaving the app
+  var sbHistPushed = false, sbSkipPop = false;
+  function syncSheetHistory(open) {
+    if (open && !sbHistPushed) {
+      try { history.pushState({ sbSheet: 1 }, ""); sbHistPushed = true; } catch (e) {}
+    } else if (!open && sbHistPushed) {
+      sbHistPushed = false;
+      // closed some other way (save, X, backdrop): drop our entry again
+      if (history.state && history.state.sbSheet) { sbSkipPop = true; history.back(); }
+    }
+  }
+  window.addEventListener("popstate", function () {
+    if (sbSkipPop) { sbSkipPop = false; return; }
+    if (!sbHistPushed) return;
+    sbHistPushed = false;
+    if (route === "schedulebeta" && document.querySelector("#scheduleBetaList .sb-sheet")) {
+      scheduleBetaExpandedIdx = -1; scheduleBetaInsertAfter = -1; scheduleBetaDraft = null;
+      render();
+    }
+  });
   function renderScheduleBetaPage() {
     document.getElementById("pageTitle").textContent = "Time Tracker";
     var box = document.getElementById("scheduleBetaList");
@@ -3254,6 +3275,7 @@
       (hasLater ? '<div class="schedule-rows sb-later" style="margin-top:1rem;">' + pick(function (r) { return !r.time && r.text; }) + "</div>" : "");
 
     positionRowMenu();
+    syncSheetHistory(!!box.querySelector(".sb-sheet"));
     var gapTime = box.querySelector(".sbg-time");
     if (gapTime) attachTimeInput(gapTime);
 
