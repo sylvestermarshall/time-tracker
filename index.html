@@ -3035,13 +3035,16 @@
   }
   // the mid-list "insert a task after this row" form — same rich fields as
   // the per-row edit form, plus the duration the plain edit doesn't need
+  var scheduleBetaInsertDraft = null;
   function scheduleBetaInsertFormHtml(afterIdx) {
     var displaced = scheduleBetaRows(state, scheduleBetaViewDate)[afterIdx + 1];
+    var draft = scheduleBetaInsertDraft;
+    scheduleBetaInsertDraft = null;
     return '<div class="sb-sheet-wrap"><div class="sb-sheet-backdrop" data-act="schedulebeta-insert-cancel"></div><div class="sb-sheet">' +
-      '<div class="panel schedulebeta-edit" data-idx="' + afterIdx + '">' +
+      '<div class="panel schedulebeta-edit" data-idx="' + afterIdx + '"' + (draft && draft.drop != null ? ' data-drop="' + draft.drop + '"' : "") + ">" +
         '<div class="sb-sheet-head"><div class="sb-sheet-title">' + (scheduleBetaInsertEat ? "Split next task" : "Insert task") + "</div>" +
           '<button type="button" class="iconbtn sb-sheet-close" data-act="schedulebeta-insert-cancel" aria-label="Close"><i data-lucide="x"></i></button></div>' +
-        scheduleBetaFormFieldsHtml("sbi", { time: displaced ? displaced.time : "", text: "", category: "" }, true) +
+        scheduleBetaFormFieldsHtml("sbi", draft || { time: displaced ? displaced.time : "", text: "", category: "" }, true) +
         '<div class="form-actions">' +
           '<button type="button" class="btn btn-primary" data-act="schedulebeta-insert-save" data-idx="' + afterIdx + '"><i data-lucide="' + (scheduleBetaInsertEat ? "scissors" : "plus") + '"></i>Add</button>' +
         "</div>" +
@@ -3347,6 +3350,7 @@
         '<i data-lucide="' + (scheduleBetaShowDone ? "chevron-up" : "chevron-down") + '"></i>' +
         (scheduleBetaShowDone ? "Hide completed tasks" : "Show earlier tasks · " + doneCount + " completed") + "</button>" : "") +
       sbSleepCardsHtml(dayK) +
+      (scheduleBetaInsertAfter === -2 ? scheduleBetaInsertFormHtml(-1) : "") +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
       // the blank slot itself is shown as a floating "Add task" button instead
       '<div class="schedule-rows sb-blank">' +
@@ -3443,7 +3447,7 @@
         ev.preventDefault();
         saveScheduleBetaForm(editBox);
       });
-      if (prefix === "sbi") editBox.querySelector(".sbi-task").focus();
+      if (prefix === "sbi") editBox.querySelector(editBox.querySelector(".sbi-task").value ? ".sbi-dur" : ".sbi-task").focus();
       else if (editBox.closest(".sb-sheet")) { sbTimeEl.focus(); sbTimeEl.select(); }
     }
   }
@@ -3946,11 +3950,14 @@
   // silently dropped when you get back to it. In that case the net push on
   // everything after is just the new task's own duration — the continued
   // row absorbs the rest, it isn't extra new time.
-  function insertScheduleBetaTask(afterIdx, t, dur, text, category) {
+  function insertScheduleBetaTask(afterIdx, t, dur, text, category, dropIdx) {
     var dayK = scheduleBetaViewDate;
     var now = new Date().toISOString();
     queueMutation(function (s) {
       var rows = scheduleBetaRows(s, dayK).slice();
+      // a "Later" task being placed here leaves the Later list (it sits after
+      // every timed row, so removing it doesn't move afterIdx)
+      if (dropIdx != null && dropIdx > afterIdx && rows[dropIdx]) { rows.splice(dropIdx, 1); rows.push(blankScheduleBetaRow()); }
       var cur = rows[afterIdx];
       var nextOld = rows[afterIdx + 1] ? rows[afterIdx + 1].time : "";
       var interrupts = scheduleBetaInsertInterrupts(rows, afterIdx, t);
@@ -5019,11 +5026,17 @@
       if (!textEl.value.trim()) { textEl.focus(); return; }
       var dur = Math.round(parseDuration(durEl.value));
       if (!dur || dur <= 0) { durEl.focus(); return; }
+      // same start time as the task above: the new one goes in front of it and
+      // pushes it down by its duration (rather than making a 24-hour task)
+      var eatMode = scheduleBetaInsertEat;
+      var sameRows = scheduleBetaRows(state, scheduleBetaViewDate);
+      while (afterIdx >= 0 && sameRows[afterIdx] && sameRows[afterIdx].time === t) { afterIdx--; eatMode = false; }
+      var dropIdx = form.dataset.drop ? +form.dataset.drop : null;
       var inc = catEl.value.trim(), int = textEl.value.trim();
       if (inc && form.dataset.newCat && form.dataset.newCat === inc) addCategoryOnly(inc);
       if (inc && int && form.dataset.newTask && form.dataset.newTask === int) addTaskCatalog(int, inc);
       if (!confirmNoSameTimeNeighbour(scheduleBetaRows(state, scheduleBetaViewDate).slice(0, afterIdx + 1).concat([{}], scheduleBetaRows(state, scheduleBetaViewDate).slice(afterIdx + 1)), afterIdx + 1, t, false)) return;
-      if (scheduleBetaInsertEat) {
+      if (eatMode) {
         var eatRows = scheduleBetaRows(state, scheduleBetaViewDate);
         var eatNext = eatRows[afterIdx + 1], eatAfter = eatRows[afterIdx + 2];
         if (eatNext && eatNext.time && eatAfter && eatAfter.time &&
@@ -5037,7 +5050,7 @@
         return;
       }
       scheduleBetaInsertAfter = -1;
-      insertScheduleBetaTask(afterIdx, t, dur, textEl.value, catEl.value);
+      insertScheduleBetaTask(afterIdx, t, dur, textEl.value, catEl.value, dropIdx);
       return;
     }
 
@@ -5066,7 +5079,23 @@
       var before3 = scheduleBetaRows(state, scheduleBetaViewDate)[idx3] || {};
       var wasBlank = !!editBox3.closest(".sb-sheet") && !before3.text && !before3.time;
       var topBefore = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
-      saveScheduleBetaRow(idx3, t3, taskEl3.value, catEl3.value);
+      // giving a task a start time that's already taken: it goes in first and
+      // pushes that task (and what follows) down by its duration
+      var rows3 = scheduleBetaRows(state, scheduleBetaViewDate), taken = -1;
+      if (t3 && wasUntimed) rows3.some(function (r, i) { if (i !== idx3 && r.time === t3) { taken = i; return true; } return false; });
+      if (taken >= 0) {
+        var dropLater = before3.text ? idx3 : null;
+        var dd3 = state.taskDefaultDur[taskKey(nc, nt)];
+        if (dd3) insertScheduleBetaTask(taken - 1, t3, dd3, nt, nc, dropLater);
+        else {
+          // no known duration: ask for it in the insert sheet, already filled in
+          scheduleBetaInsertDraft = { time: t3, text: nt, category: nc, drop: dropLater };
+          scheduleBetaInsertEat = false;
+          scheduleBetaInsertAfter = taken > 0 ? taken - 1 : -2; // -2 = before the first task
+          render();
+          return;
+        }
+      } else saveScheduleBetaRow(idx3, t3, taskEl3.value, catEl3.value);
       var topAfter = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
       if (wasBlank && topAfter && topAfter !== topBefore) {
         showTaskAddedToast({ time: t3, text: taskEl3.value, category: catEl3.value }, scheduleBetaViewDate, topAfter);
