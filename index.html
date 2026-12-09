@@ -2960,7 +2960,9 @@
     var cur = rows[i], next = rows[i + 1];
     if (!cur || !cur.time || !next || !next.time) return null;
     var diff = hhmmToMinutes(next.time) - hhmmToMinutes(cur.time);
-    if (diff <= 0) diff += 1440;
+    // the next task starting at the very same time means 0 minutes, never a
+    // full day; only a genuinely earlier time wraps past midnight
+    if (diff < 0) diff += 1440;
     return diff;
   }
   // ---------- schedule beta page: home-style logging + schedule's planning ----------
@@ -3819,7 +3821,9 @@
     var prev = rows[idx - 1], next = rows[idx + 1];
     var clash = (prev && prev.time === t) || (checkNext && next && next.time === t);
     if (!clash) return true;
-    return confirm("That puts two tasks at exactly " + t + ", which makes one of them last 24 hours. Is that really what you want?");
+    // no task lasts anything like a day, so two at one time is a slip — don't allow it
+    alert("Another task already starts at " + t + ". Change one of the two times.");
+    return false;
   }
   // a short, deliberately upbeat two-note chime for marking a task done on
   // time — synthesized rather than an audio file, to keep this a single
