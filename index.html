@@ -3061,11 +3061,13 @@
     if (isNew && scheduleBetaDraft) { row = scheduleBetaDraft; scheduleBetaDraft = null; }
     // new task: suggest a start time = the last task's start + its default
     // duration; blank when that task has no default duration
+    var lastHint = "";
     if (isNew && !row.time) {
       var prevRows = scheduleBetaRows(state, scheduleBetaViewDate), lastT = null;
       prevRows.forEach(function (r) { if (r.time && r.text) lastT = r; });
       var lastDur = lastT && (state.taskDefaultDur[taskKey(lastT.category || "", lastT.text)] || 0);
       if (lastDur) row = Object.assign({}, row, { time: minutesToHHMM(hhmmToMinutes(lastT.time) + lastDur) });
+      else if (lastT) lastHint = "Last: " + lastT.time;
     }
     // new tasks and "Later" tasks (no time yet) open in the slide-up sheet
     var useSheet = isNew || !row.time;
@@ -3078,6 +3080,7 @@
           '<button type="button" class="btn btn-primary" data-act="sbe-save" data-idx="' + i + '"><i data-lucide="check"></i>Save</button>' +
         "</div>" +
       "</div>";
+    if (lastHint) form = form.replace('placeholder="0930"', 'placeholder="' + escapeHtml(lastHint) + '"');
     // a brand-new task opens as a full-screen sheet on mobile / a pop-up on desktop
     if (useSheet) return '<div class="sb-sheet-wrap"><div class="sb-sheet-backdrop" data-act="sbe-cancel"></div><div class="sb-sheet">' + form + "</div></div>";
     return '<div class="schedule-row-wrap">' + form + "</div>";
