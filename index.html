@@ -3059,6 +3059,14 @@
   function scheduleBetaEditFormHtml(row, i) {
     var isNew = !row.time && !row.text;
     if (isNew && scheduleBetaDraft) { row = scheduleBetaDraft; scheduleBetaDraft = null; }
+    // new task: suggest a start time = the last task's start + its default
+    // duration; blank when that task has no default duration
+    if (isNew && !row.time) {
+      var prevRows = scheduleBetaRows(state, scheduleBetaViewDate), lastT = null;
+      prevRows.forEach(function (r) { if (r.time && r.text) lastT = r; });
+      var lastDur = lastT && (state.taskDefaultDur[taskKey(lastT.category || "", lastT.text)] || 0);
+      if (lastDur) row = Object.assign({}, row, { time: minutesToHHMM(hhmmToMinutes(lastT.time) + lastDur) });
+    }
     // new tasks and "Later" tasks (no time yet) open in the slide-up sheet
     var useSheet = isNew || !row.time;
     var form = '<div class="panel schedulebeta-edit" data-idx="' + i + '">' +
@@ -3935,7 +3943,12 @@
           }
         }
       }
-      if (t) rows[idx] = Object.assign({}, rows[idx], { plannedMin: scheduleLiveDurationMin(rows, idx) });
+      if (t) {
+        // nothing after it yet: fall back to the task's default duration (set in Tasks)
+        var liveP = scheduleLiveDurationMin(rows, idx);
+        if (liveP == null) liveP = state.taskDefaultDur[taskKey(category || "", text || "")] || null;
+        rows[idx] = Object.assign({}, rows[idx], { plannedMin: liveP });
+      }
       for (var j = 0; j < rows.length - 1; j++) {
         if (rows[j].plannedMin == null && rows[j].time && rows[j + 1].time) {
           rows[j] = Object.assign({}, rows[j], { plannedMin: scheduleLiveDurationMin(rows, j), updatedAt: now });
