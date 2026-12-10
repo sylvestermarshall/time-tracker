@@ -955,7 +955,7 @@
   // index of the Schedule Beta row currently expanded for editing (tap a row
   // to open it, like a Home timeline entry), or -1 if none is
   var scheduleBetaExpandedIdx = -1;
-  // completed (ticked) tasks are tucked away until asked for; resets each time Home opens
+  // completed tasks beyond the latest 3 are tucked away until asked for; resets each time Home opens
   var scheduleBetaShowDone = false;
   // the "Not recorded" gap-fill form under the task list is open
   var scheduleBetaGapOpen = false;
@@ -2578,7 +2578,7 @@
         "Lay out the day as rows: a <b>time</b>, a <b>task</b> and a <b>category</b>. Tap any row to fill it in.",
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
-        "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
+        "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. The 3 latest completed tasks stay in view; older ones tuck away, and <b>Show earlier tasks</b> at the top brings them back.",
         "<b>Quick add</b>: swipe up on <b>Add task</b> (on a computer, double-click it), type the time, then tap a task. <b>+ Add</b> makes a new chip; press and hold a chip to delete it (<b>×</b>) or drag it into order.",
         "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
@@ -3502,12 +3502,16 @@
           (scheduleBetaExpandedIdx === i ? scheduleBetaEditFormHtml(row, i) : "") +
         "</div>";
     };
-    // ticked-done timed rows are hidden unless the toggle is on — except one
-    // that's open for editing / being inserted after, which must stay visible
+    // ticked-done rows stay visible for the 3 latest; older ones are hidden
+    // unless the toggle is on (or the row is open for editing / inserting)
+    var doneIdx = [];
+    rows.forEach(function (r, i) { if (r.time && r.done === "yes") doneIdx.push(i); });
+    var older = {};
+    doneIdx.slice(0, -3).forEach(function (i) { older[i] = true; });
+    var olderCount = Object.keys(older).length;
     var isHiddenDone = function (r, i) {
-      return !scheduleBetaShowDone && r.time && r.done === "yes" && scheduleBetaExpandedIdx !== i && scheduleBetaInsertAfter !== i;
+      return !scheduleBetaShowDone && older[i] && scheduleBetaExpandedIdx !== i && scheduleBetaInsertAfter !== i;
     };
-    var doneCount = rows.filter(function (r) { return r.time && r.done === "yes"; }).length;
     var pick = function (pred) { return rows.map(function (r, i) { return pred(r) && !isHiddenDone(r, i) ? rowHtml(r, i) : ""; }).join(""); };
     var hasLater = rows.some(function (r) { return !r.time && r.text; });
     var blankIdx = -1;
@@ -3522,9 +3526,9 @@
         "</div>" +
         '<button type="button" class="iconbtn" id="sbDayNext" aria-label="Next day"><i data-lucide="chevron-right"></i></button>' +
       "</div>" +
-      (doneCount ? '<button type="button" class="btn btn-ghost sb-done-toggle" id="sbDoneToggle" aria-expanded="' + scheduleBetaShowDone + '">' +
+      (olderCount ? '<button type="button" class="btn btn-ghost sb-done-toggle" id="sbDoneToggle" aria-expanded="' + scheduleBetaShowDone + '">' +
         '<i data-lucide="' + (scheduleBetaShowDone ? "chevron-up" : "chevron-down") + '"></i>' +
-        (scheduleBetaShowDone ? "Hide completed tasks" : "Show earlier tasks · " + doneCount + " completed") + "</button>" : "") +
+        (scheduleBetaShowDone ? "Hide older completed tasks" : "Show earlier tasks · " + olderCount + " completed") + "</button>" : "") +
       sbSleepCardsHtml(dayK) +
       (scheduleBetaInsertAfter === -2 ? scheduleBetaInsertFormHtml(-1) : "") +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
