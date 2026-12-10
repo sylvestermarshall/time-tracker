@@ -148,13 +148,7 @@
   .ac-item.ac-new { color: var(--accent); font-weight: 600; border-top: 1px solid var(--line-soft); }
   .ac-item .cnt { color: var(--ink-faint); font-size: 0.78rem; }
 
-  /* quick-pick chips: most-used tasks/categories, tap instead of typing */
-  .chip-row {
-    display: flex; gap: 0.4rem; overflow-x: auto; margin-bottom: 0.45rem;
-    -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  }
-  .chip-row::-webkit-scrollbar { display: none; }
-  .chip-row:empty { display: none; }
+  /* quick-add chips */
   .chip {
     flex: 0 0 auto; font: inherit; font-size: 0.82rem; font-weight: 600;
     color: var(--ink-soft); background: var(--surface-raised);
@@ -652,17 +646,6 @@
   }
   .dur-opt.active { background: var(--accent); color: var(--accent-ink); }
   .dur-custom { flex: 1.3 1 0; min-width: 0; width: 0; text-align: center; padding-left: 0.3rem; padding-right: 0.3rem; }
-  @media (hover: none) {
-    .sb-sheet .chip-row { display: none; }
-    .sb-sheet .chip-row.kb-on {
-      display: grid; grid-auto-flow: column; grid-template-rows: repeat(2, auto); align-content: start; justify-content: start;
-      gap: 0.45rem; overflow-x: auto; overflow-y: hidden; white-space: nowrap;
-      position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); z-index: 60; margin: 0;
-      padding: 0.6rem 0.8rem; background: var(--surface-raised, #fff);
-      border-top: 1px solid var(--line-soft); box-shadow: 0 -4px 14px rgba(20, 35, 48, 0.18);
-    }
-    .sb-sheet .chip-row.kb-on .chip { white-space: nowrap; }
-  }
   .sb-sleep-card {
     display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.5rem; padding: 0.75rem 0.9rem;
     border-radius: var(--radius-card, 14px); background: var(--surface-raised); box-shadow: var(--shadow);
@@ -2959,7 +2942,6 @@
         "</div>" : "");
     var taskH = ('<div class="field">' +
         '<label class="lbl"><i data-lucide="zap"></i>Tasks</label>' +
-        '<div class="chip-row ' + prefix + '-task-chips"></div>' +
         '<div class="input-clear-wrap">' +
           '<input type="text" enterkeyhint="next" class="' + prefix + '-task" placeholder="e.g. Reviewed pull requests" value="' + escapeHtml(row.text) + '" ' +
             'role="combobox" aria-autocomplete="list" aria-expanded="false">' +
@@ -2969,7 +2951,6 @@
       "</div>");
     var catH = ('<div class="field">' +
         '<label class="lbl"><i data-lucide="layout-grid"></i>Category</label>' +
-        '<div class="chip-row ' + prefix + '-category-chips"></div>' +
         '<div class="input-clear-wrap">' +
           '<input type="text" enterkeyhint="' + (prefix === "sbi" ? "next" : "done") + '" class="' + prefix + '-category" placeholder="e.g. Work" value="' + escapeHtml(row.category || "") + '" ' +
             'role="combobox" aria-autocomplete="list" aria-expanded="false">' +
@@ -3019,35 +3000,21 @@
       if (sug.time) row = Object.assign({}, row, { time: sug.time });
       lastHint = sug.hint;
     }
-    // new tasks and "Later" tasks (no time yet) open in the slide-up sheet
-    var useSheet = isNew || !row.time;
-    var form = '<div class="panel schedulebeta-edit" data-idx="' + i + '">' +
-        (useSheet ? '<div class="sb-sheet-head"><div class="sb-sheet-title">' + (isNew ? "New task" : "Set a time") + "</div>" +
-          '<button type="button" class="iconbtn sb-sheet-close" data-act="sbe-cancel" aria-label="Close"><i data-lucide="x"></i></button></div>' : "") +
-        scheduleBetaFormFieldsHtml("sbe", row, false) +
+    var fields = scheduleBetaFormFieldsHtml("sbe", row, false);
+    if (lastHint) fields = fields.replace('placeholder="0930"', 'placeholder="' + escapeHtml(lastHint) + '"');
+    // adding and editing share one sheet (full screen on phones, pop-up on
+    // desktop), so a change to standard add shows up in editing too
+    var title = isNew ? "New task" : !row.time ? "Set a time" : "Edit task";
+    return '<div class="sb-sheet-wrap"><div class="sb-sheet-backdrop" data-act="sbe-cancel"></div><div class="sb-sheet">' +
+      '<div class="panel schedulebeta-edit" data-idx="' + i + '">' +
+        '<div class="sb-sheet-head"><div class="sb-sheet-title">' + title + "</div>" +
+          '<button type="button" class="iconbtn sb-sheet-close" data-act="sbe-cancel" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+        fields +
         '<div class="form-actions">' +
-          (useSheet ? "" : '<button type="button" class="btn btn-ghost" data-act="sbe-cancel">Cancel</button>') +
           '<button type="button" class="btn btn-primary" data-act="sbe-save" data-idx="' + i + '"><i data-lucide="check"></i>Save</button>' +
         "</div>" +
-      "</div>";
-    if (lastHint) form = form.replace('placeholder="0930"', 'placeholder="' + escapeHtml(lastHint) + '"');
-    // a brand-new task opens as a full-screen sheet on mobile / a pop-up on desktop
-    if (useSheet) return '<div class="sb-sheet-wrap"><div class="sb-sheet-backdrop" data-act="sbe-cancel"></div><div class="sb-sheet">' + form + "</div></div>";
-    return '<div class="schedule-row-wrap">' + form + "</div>";
-  }
-  // quick-pick chips for whichever Schedule Beta form is currently open —
-  // the same hand-made chips as Quick add; same fields as the
-  // real log form on Home, read-only here; this page never writes to any of
-  // them. prefix is "sbe" (row edit) or "sbi" (mid-list insert).
-  function renderScheduleBetaFormChips(editBox, prefix) {
-    var taskNames = chipNames("tasks");
-    var catNames = chipNames("categories");
-    editBox.querySelector("." + prefix + "-task-chips").innerHTML = taskNames.map(function (t) {
-      return '<button type="button" class="chip" data-name="' + escapeHtml(t) + '">' + escapeHtml(t) + "</button>";
-    }).join("");
-    editBox.querySelector("." + prefix + "-category-chips").innerHTML = catNames.map(function (c) {
-      return '<button type="button" class="chip" data-name="' + escapeHtml(c) + '">' + escapeHtml(c) + "</button>";
-    }).join("");
+      "</div>" +
+    "</div></div>";
   }
   // same pattern as the home timeline's attachEditAc — wires suggestions
   // fresh onto whichever form's task/category fields each time it's opened
@@ -3077,9 +3044,7 @@
     var te = editBox.querySelector(".sbi-time");
     if (te) { te.focus(); te.select(); }
   }
-  // phones: the quick-pick chips float just above the keyboard (two scrolling
-  // rows, within thumb reach) while the Tasks / Category field is focused and
-  // empty — they vanish as soon as you type, so they never cover the dropdown
+  // how much the phone keyboard covers, for sheets that sit above it
   function updateKeyboardInset() {
     var vv = window.visualViewport;
     var kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
@@ -3088,24 +3053,6 @@
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", updateKeyboardInset);
     window.visualViewport.addEventListener("scroll", updateKeyboardInset);
-  }
-  function wireKeyboardChips(editBox, prefix) {
-    ["task", "category"].forEach(function (kind) {
-      var input = editBox.querySelector("." + prefix + "-" + kind);
-      var row = editBox.querySelector("." + prefix + "-" + kind + "-chips");
-      if (!input || !row) return;
-      function sync() {
-        var on = document.activeElement === input && !input.value.trim() && row.children.length > 0;
-        if (on) updateKeyboardInset();
-        row.classList.toggle("kb-on", on);
-      }
-      input.addEventListener("focus", sync);
-      input.addEventListener("input", sync);
-      input.addEventListener("blur", function () { setTimeout(sync, 150); });
-      // tapping a chip must not pull focus (and the keyboard) away from the field
-      row.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
-      if (document.activeElement === input) sync();
-    });
   }
   function saveScheduleBetaForm(editBox) {
     var sv = editBox.querySelector('[data-act="sbe-save"], [data-act="schedulebeta-insert-save"]');
@@ -3515,8 +3462,9 @@
     var nice = keyToDate(dayK).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
     var dateLabelHtml = escapeHtml(nice) + (rel ? ' <span class="rel">' + escapeHtml(rel) + "</span>" : "");
     var rowHtml = function (row, i) {
-        if (scheduleBetaExpandedIdx === i) return scheduleBetaEditFormHtml(row, i);
         var used = !!(row.time || row.text);
+        // the blank slot is just the sheet; a task being edited keeps its card behind it
+        if (scheduleBetaExpandedIdx === i && !used) return scheduleBetaEditFormHtml(row, i);
         var untimed = used && !row.time;
         return '<div class="schedule-row-wrap">' +
           '<div class="sb-row-line">' +
@@ -3551,6 +3499,7 @@
           "</div>" +
           "</div>" +
           (scheduleBetaInsertAfter === i ? scheduleBetaInsertFormHtml(i) : "") +
+          (scheduleBetaExpandedIdx === i ? scheduleBetaEditFormHtml(row, i) : "") +
         "</div>";
     };
     // ticked-done timed rows are hidden unless the toggle is on — except one
@@ -3653,8 +3602,6 @@
         }
       });
       attachScheduleBetaFormAc(editBox, prefix);
-      renderScheduleBetaFormChips(editBox, prefix);
-      if (editBox.closest(".sb-sheet") && window.matchMedia && matchMedia("(hover: none)").matches) wireKeyboardChips(editBox, prefix);
       sbTimeEl.addEventListener("keydown", function (ev) {
         if (ev.key !== "Enter") return;
         ev.preventDefault();
@@ -5195,32 +5142,6 @@
       var p4 = catClearBtn.dataset.act.split("-")[0];
       var ce = catClearBtn.closest(".schedulebeta-edit").querySelector("." + p4 + "-category");
       ce.value = ""; ce.focus();
-      return;
-    }
-    var formChip = ev.target.closest(".schedulebeta-edit .chip");
-    if (formChip) {
-      var editBoxC = formChip.closest(".schedulebeta-edit");
-      var pC = formChip.closest(".sbi-task-chips, .sbi-category-chips") ? "sbi" : "sbe";
-      if (formChip.closest("." + pC + "-task-chips")) {
-        editBoxC.querySelector("." + pC + "-task").value = formChip.dataset.name;
-        var cat = state.taskCatalog[formChip.dataset.name];
-        if (cat) editBoxC.querySelector("." + pC + "-category").value = cat;
-        fillScheduleBetaDefaultDur(editBoxC, pC, formChip.dataset.name, cat);
-      } else {
-        editBoxC.querySelector("." + pC + "-category").value = formChip.dataset.name;
-      }
-      // a task chip that already has a category completes the new-task sheet: save it
-      if (pC === "sbi") {
-        // task-first insert: task → category → time
-        if (formChip.closest(".sbi-category-chips") || cat) focusInsertTime(editBoxC);
-        else editBoxC.querySelector(".sbi-category").focus();
-        return;
-      }
-      if (cat && formChip.closest("." + pC + "-task-chips") && editBoxC.closest(".sb-sheet")) { saveScheduleBetaForm(editBoxC); return; }
-      if (formChip.closest("." + pC + "-category-chips") && editBoxC.closest(".sb-sheet")) { saveScheduleBetaForm(editBoxC); return; }
-      // tapping a chip steals focus from the field, so Enter would go nowhere —
-      // hand focus back to the category field so Enter saves
-      editBoxC.querySelector("." + pC + "-category").focus();
       return;
     }
 
