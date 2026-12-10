@@ -699,6 +699,37 @@
     .sb-fab:hover { background: var(--accent-soft); color: var(--ink); }
   }
 
+  /* ---------- routines ---------- */
+  .sb-routine-card {
+    display: flex; align-items: center; gap: 0.8rem; width: 100%; margin-bottom: 0.8rem; padding: 0.9rem 1rem; text-align: left;
+    background: var(--field); color: var(--ink); border: 1px dashed var(--accent-soft-line); border-radius: var(--radius-card); font: inherit; cursor: pointer;
+  }
+  .sb-routine-card svg { width: 1.5rem; height: 1.5rem; color: var(--accent); flex: 0 0 auto; }
+  .sb-routine-card small { display: block; color: var(--ink-faint); }
+  .sbr-pick {
+    display: block; width: 100%; margin-bottom: 0.5rem; padding: 0.85rem 1rem; text-align: left; cursor: pointer;
+    background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-card); font: inherit;
+  }
+  .sbr-pick span { display: block; font-size: 0.85rem; color: var(--ink-faint); }
+  .sbr-preview { margin: 0.6rem 0 1rem; }
+  .sbr-line { display: flex; gap: 0.8rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line-soft); }
+  .sbr-when { font-family: "JetBrains Mono", monospace; color: var(--ink-soft); }
+  .sbr-what { flex: 1; min-width: 0; }
+  .sbr-len { color: var(--ink-faint); }
+  .rt-head { display: flex; gap: 0.5rem; align-items: center; }
+  .rt-head input.rt-name[type="text"] { font-weight: 700; }
+  .rt-sum { font-size: 0.8rem; color: var(--ink-faint); margin: 0.4rem 0; }
+  .rt-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0; }
+  .rt-row.dragging { opacity: 0.4; }
+  .rt-drag { touch-action: none; }
+  .rt-task { flex: 1; min-width: 0; overflow-wrap: break-word; }
+  .rt-cat { display: block; font-size: 0.75rem; color: var(--ink-faint); }
+  .rt-row input.rt-mins[type="text"] { width: 5rem; flex: 0 0 5rem; }
+  .rt-remove { border: 0; background: none; color: var(--ink-faint); font-size: 1.3rem; cursor: pointer; padding: 0 0.3rem; }
+  .rt-add { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.7rem; }
+  .rt-field { position: relative; flex: 1 1 9rem; min-width: 0; }
+  .rt-add input.rt-new-mins[type="text"] { width: 5rem; }
+
   /* ---------- bottom tab bar ---------- */
   .tabbar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
@@ -785,6 +816,11 @@
   <!-- CATEGORIES: define tasks under each category, for autofill on the log form -->
   <div id="categoriesPage" hidden>
     <div id="tasklibList"></div>
+  </div>
+
+  <!-- ROUTINES: ordered sets of tasks to drop into a day -->
+  <div id="routinesPage" hidden>
+    <div id="routinesList"></div>
   </div>
 
   <!-- MENU: hub for the pages that moved off the bottom tab bar -->
@@ -1133,6 +1169,9 @@
       // quick-pick chips, only ones added by hand: "tasks\nName" -> {o: position,
       // at: last change, gone: deleted}. Newest change per chip wins in a merge
       chips: {},
+      // saved routines: id -> {name, tasks: [{task, category, mins}], o, at, gone}.
+      // mins 0 = use the task's default duration. Newest change per routine wins
+      routines: {},
       deletedIds: {},
       deletedCategories: {}, categoryRevivals: {},
       deletedTaskCatalog: {}, taskCatalogRevivals: {},
@@ -1439,11 +1478,22 @@
       if (c && /^(tasks|categories)\n./.test(k)) chips[k] = { o: +c.o || 0, at: String(c.at || ""), gone: !!c.gone };
     });
 
+    var routines = {};
+    Object.keys(raw.routines && typeof raw.routines === "object" ? raw.routines : {}).forEach(function (k) {
+      var r = raw.routines[k];
+      if (!r || typeof r !== "object") return;
+      routines[k] = {
+        name: String(r.name || "Routine"), o: +r.o || 0, at: String(r.at || ""), gone: !!r.gone,
+        tasks: (Array.isArray(r.tasks) ? r.tasks : []).filter(function (t) { return t && t.task; })
+          .map(function (t) { return { task: String(t.task), category: String(t.category || ""), mins: Math.max(0, Math.round(+t.mins) || 0) }; })
+      };
+    });
+
     return {
       entries: entries, categories: Object.keys(catSet).sort(),
       goals: goals, goalKinds: goalKinds, taskGoals: taskGoals, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips,
+      chips: chips, routines: routines,
       deletedIds: deletedIds,
       deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
@@ -1506,6 +1556,8 @@
     (a.focusSwitches || []).concat(b.focusSwitches || []).forEach(function (s) { switchesById[s.id] = s; });
     var focusSwitches = Object.keys(switchesById).map(function (k) { return switchesById[k]; });
 
+    var routines = Object.assign({}, a.routines);
+    Object.keys(b.routines || {}).forEach(function (k) { if (!routines[k] || b.routines[k].at > routines[k].at) routines[k] = b.routines[k]; });
     var chips = Object.assign({}, a.chips);
     Object.keys(b.chips || {}).forEach(function (k) { if (!chips[k] || b.chips[k].at > chips[k].at) chips[k] = b.chips[k]; });
     // a plain Object.assign would let whichever side merges in *last* win a
@@ -1547,6 +1599,7 @@
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       focusSwitches: focusSwitches,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
+      routines: routines,
       scheduleBetaByDate: mergeScheduleBetaByDate(a.scheduleBetaByDate, b.scheduleBetaByDate)
     });
   }
@@ -2193,6 +2246,8 @@
       route = "categories";
     } else if (h === "menu") {
       route = "menu";
+    } else if (h === "routines") {
+      route = "routines";
     } else if (h === "data") {
       route = "data";
     } else if (h === "help") {
@@ -2230,12 +2285,13 @@
     var isCategories = route === "categories", isMenu = route === "menu", isCompare = route === "compare";
     var isCompareDetail = route === "compareDetail";
     var isHelp = route === "help";
+    var isRoutines = route === "routines";
     var isData = route === "data";
     var isTrend = route === "trend";
     var isAbc = route === "abc";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines;
     document.getElementById("backHome").hidden = isScheduleBeta;
     document.getElementById("daynav").hidden = !dated;
     document.getElementById("goalsPage").hidden = !isGoals;
@@ -2243,6 +2299,7 @@
     document.getElementById("categoriesPage").hidden = !isCategories;
     document.getElementById("menuPage").hidden = !isMenu;
     document.getElementById("helpPage").hidden = !isHelp;
+    document.getElementById("routinesPage").hidden = !isRoutines;
     document.getElementById("dataPage").hidden = !isData;
     updateSyncPillVisibility();
     document.getElementById("trendPage").hidden = !isTrend;
@@ -2260,6 +2317,7 @@
   function goToMenu() { location.hash = "#menu"; }
   function goToData() { location.hash = "#data"; }
   function goToHelp() { location.hash = "#help"; }
+  function goToRoutines() { location.hash = "#routines"; }
   function goToTrend() { location.hash = "#trend"; }
   function goToAbc() { location.hash = "#abc"; }
   function goToScheduleBeta() { location.hash = "#schedulebeta"; }
@@ -2285,6 +2343,7 @@
     if (route === "overview") { renderHeads(); renderOverview(); return; }
     if (route === "categories") { renderCategories(); return; }
     if (route === "menu") { renderMenu(); return; }
+    if (route === "routines") { renderRoutines(); return; }
     if (route === "help") { renderHelpPage(); return; }
     if (route === "data") { document.getElementById("pageTitle").textContent = "Data"; return; }
     if (route === "trend") { renderTrend(); return; }
@@ -2521,6 +2580,7 @@
 
   // ---------- menu page: hub for pages that moved off the bottom tab bar ----------
   var MENU_ITEMS = [
+    { act: "menu-routines", icon: "repeat", label: "Routines", go: goToRoutines },
     { act: "menu-categories", icon: "layout-grid", label: "Categories", go: goToCategories },
     { act: "menu-compare", icon: "git-compare", label: "Compare", go: goToCompare },
     { act: "menu-goals", icon: "target", label: "Goals", go: goToGoals },
@@ -2579,6 +2639,7 @@
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
         "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. The 3 latest completed tasks stay in view; older ones tuck away, and <b>Show earlier tasks</b> at the top brings them back.",
+        "<b>Routines</b>: build them under Menu → Routines. On Home, <b>Start routine</b> (or <b>Add routine</b>) puts all its tasks in from the time you type.",
         "<b>Quick add</b>: swipe up on <b>Add task</b> (on a computer, double-click it), type the time, then tap a task. <b>+ Add</b> makes a new chip; press and hold a chip to delete it (<b>×</b>) or drag it into order.",
         "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
@@ -2610,6 +2671,297 @@
         "<b>Menu → Data → Backup / restore</b> lets you save your data as a file or restore it.",
         "The installed app works offline and syncs again when you're back online. If an <b>Update available</b> button appears, tap it to load the latest version."
       ]);
+  }
+
+  // ---------- routines ----------
+  function routineList() {
+    return Object.keys(state.routines)
+      .filter(function (id) { return !state.routines[id].gone; })
+      .sort(function (a, b) { return state.routines[a].o - state.routines[b].o; })
+      .map(function (id) { return Object.assign({ id: id }, state.routines[id]); });
+  }
+  function routineMins(item) { return item.mins || state.taskDefaultDur[taskKey(item.category, item.task)] || 0; }
+  function routineSummary(r) {
+    var total = r.tasks.reduce(function (n, t) { return n + routineMins(t); }, 0);
+    return r.tasks.length + (r.tasks.length === 1 ? " task" : " tasks") + (total ? " \u00b7 " + fmtMins(total) : "");
+  }
+  function saveRoutine(id, patch) {
+    queueMutation(function (s) {
+      s.routines = Object.assign({}, s.routines);
+      s.routines[id] = Object.assign({ name: "Routine", tasks: [], o: Date.now(), gone: false }, s.routines[id], patch, { at: new Date().toISOString() });
+      return s;
+    });
+  }
+  // keeps routines in step with a renamed task or category
+  function renameInRoutines(s, field, from, to) {
+    var out = Object.assign({}, s.routines);
+    Object.keys(out).forEach(function (id) {
+      if (!out[id].tasks.some(function (t) { return t[field] === from; })) return;
+      out[id] = Object.assign({}, out[id], { at: new Date().toISOString(), tasks: out[id].tasks.map(function (t) {
+        if (t[field] !== from) return t;
+        var n = Object.assign({}, t);
+        n[field] = to;
+        return n;
+      }) });
+    });
+    s.routines = out;
+  }
+  function renderRoutines() {
+    document.getElementById("pageTitle").textContent = "Routines";
+    var acField = function (cls, label, ph) {
+      return '<div class="rt-field"><input type="text" class="' + cls + '" placeholder="' + ph + '" aria-label="' + label + '" autocomplete="off">' +
+        '<div class="ac-list ' + cls + '-ac" hidden></div></div>';
+    };
+    document.getElementById("routinesList").innerHTML =
+      '<p class="goals-intro">A routine is a set of tasks in order. On Home, pick one, type a start time, and every task is timed one after another.</p>' +
+      routineList().map(function (r) {
+        return '<div class="panel rt-card" data-id="' + escapeHtml(r.id) + '">' +
+          '<div class="rt-head"><input type="text" class="rt-name" value="' + escapeHtml(r.name) + '" aria-label="Routine name">' +
+            '<button type="button" class="iconbtn" data-act="rt-delete" aria-label="Delete routine" title="Delete routine"><i data-lucide="trash-2"></i></button></div>' +
+          '<div class="rt-sum">' + escapeHtml(routineSummary(r)) + "</div>" +
+          '<div class="rt-list">' + r.tasks.map(function (t, i) {
+            var m = routineMins(t);
+            return '<div class="rt-row" data-i="' + i + '">' +
+              '<button type="button" class="goal-move rt-drag" aria-label="Drag to reorder" title="Drag to reorder"><i data-lucide="grip-vertical"></i></button>' +
+              '<span class="rt-task">' + escapeHtml(t.task) + (t.category ? '<span class="rt-cat">' + escapeHtml(t.category) + "</span>" : "") + "</span>" +
+              '<input type="text" class="rt-mins" value="' + (m ? escapeHtml(fmtMins(m)) : "") + '" placeholder="min" aria-label="Duration of ' + escapeHtml(t.task) + '">' +
+              '<button type="button" class="rt-remove" data-act="rt-remove" aria-label="Remove ' + escapeHtml(t.task) + '">&times;</button>' +
+            "</div>";
+          }).join("") + "</div>" +
+          '<div class="rt-add">' + acField("rt-new-task", "Task", "Add a task") + acField("rt-new-cat", "Category", "Category") +
+            '<input type="text" class="rt-new-mins" placeholder="min" aria-label="Duration">' +
+            '<button type="button" class="btn btn-ghost btn-small" data-act="rt-add"><i data-lucide="plus"></i>Add</button></div>' +
+        "</div>";
+      }).join("") +
+      '<div class="time-wrap"><input type="text" id="rtNewName" placeholder="New routine, e.g. Weekday" aria-label="New routine name" autocomplete="off">' +
+        '<button type="button" class="btn btn-primary btn-small" data-act="rt-new"><i data-lucide="plus"></i>New routine</button></div>';
+    document.querySelectorAll("#routinesList .rt-card").forEach(function (card) {
+      var task = card.querySelector(".rt-new-task"), cat = card.querySelector(".rt-new-cat"), mins = card.querySelector(".rt-new-mins");
+      var fill = function () {
+        var c = cat.value.trim() || state.taskCatalog[task.value.trim()] || "";
+        cat.value = c;
+        var d = state.taskDefaultDur[taskKey(c, task.value.trim())];
+        if (d && !mins.value.trim()) mins.value = fmtMins(d);
+      };
+      var addNow = function () { card.querySelector('[data-act="rt-add"]').click(); };
+      wireTaskAc(task, card.querySelector(".rt-new-task-ac"), function (name, c) {
+        task.value = name;
+        if (c) cat.value = c;
+        fill();
+        (mins.value ? mins : c ? mins : cat).focus();
+      }, function () { fill(); (cat.value ? mins : cat).focus(); }, true);
+      wireCategoryAc(cat, card.querySelector(".rt-new-cat-ac"), function (name) { cat.value = name; fill(); mins.focus(); }, null, true);
+      task.addEventListener("change", fill);
+      [cat, mins].forEach(function (el) {
+        el.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" && !ev.defaultPrevented) { ev.preventDefault(); addNow(); }
+        });
+      });
+    });
+  }
+  (function () {
+    var box = document.getElementById("routinesList");
+    var tasksOf = function (id) { return state.routines[id].tasks.slice(); };
+    box.addEventListener("click", function (ev) {
+      var btn = ev.target.closest("[data-act]");
+      if (!btn) return;
+      var act = btn.dataset.act;
+      if (act === "rt-new") {
+        var nameEl = document.getElementById("rtNewName");
+        var name = nameEl.value.trim();
+        if (!name) { nameEl.focus(); return; }
+        nameEl.value = "";
+        saveRoutine(uid(), { name: name });
+        return;
+      }
+      var card = btn.closest(".rt-card"), id = card.dataset.id;
+      if (act === "rt-delete") {
+        if (confirm("Delete the routine \u201c" + state.routines[id].name + "\u201d?")) saveRoutine(id, { gone: true });
+        return;
+      }
+      var tasks = tasksOf(id);
+      if (act === "rt-remove") {
+        tasks.splice(+btn.closest(".rt-row").dataset.i, 1);
+        saveRoutine(id, { tasks: tasks });
+        return;
+      }
+      if (act === "rt-add") {
+        var taskEl = card.querySelector(".rt-new-task"), catEl = card.querySelector(".rt-new-cat"), minEl = card.querySelector(".rt-new-mins");
+        var task = taskEl.value.trim();
+        if (!task) { taskEl.focus(); return; }
+        task = findCaseInsensitive(allTaskNames(), task) || task;
+        var cat = catEl.value.trim() || state.taskCatalog[task] || "";
+        if (cat) cat = findCaseInsensitive(manageableCategories(), cat) || cat;
+        var def = state.taskDefaultDur[taskKey(cat, task)] || 0;
+        var mins = Math.round(parseDuration(minEl.value)) || def;
+        if (!mins) { minEl.focus(); return; }
+        tasks.push({ task: task, category: cat, mins: mins === def ? 0 : mins });
+        if (cat && !state.taskCatalog[task]) addTaskCatalog(task, cat);
+        saveRoutine(id, { tasks: tasks });
+        var next = box.querySelector('.rt-card[data-id="' + id + '"] .rt-new-task');
+        if (next) next.focus();
+      }
+    });
+    box.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Enter") return;
+      if (ev.target.id === "rtNewName") { ev.preventDefault(); box.querySelector('[data-act="rt-new"]').click(); }
+      else if (ev.target.matches(".rt-name, .rt-mins")) { ev.preventDefault(); ev.target.blur(); }
+    });
+    box.addEventListener("change", function (ev) {
+      var card = ev.target.closest(".rt-card");
+      if (!card) return;
+      var id = card.dataset.id;
+      if (ev.target.matches(".rt-name")) {
+        if (ev.target.value.trim()) saveRoutine(id, { name: ev.target.value.trim() });
+        else ev.target.value = state.routines[id].name;
+      } else if (ev.target.matches(".rt-mins")) {
+        var tasks = tasksOf(id), i = +ev.target.closest(".rt-row").dataset.i;
+        var def = state.taskDefaultDur[taskKey(tasks[i].category, tasks[i].task)] || 0;
+        var mins = Math.round(parseDuration(ev.target.value)) || 0;
+        tasks[i] = Object.assign({}, tasks[i], { mins: mins === def ? 0 : mins });
+        // after the current tap has landed, so saving doesn't swallow it
+        setTimeout(function () { saveRoutine(id, { tasks: tasks }); }, 150);
+      }
+    });
+    // drag a task by its handle to reorder (finger or mouse)
+    var drag = null;
+    box.addEventListener("pointerdown", function (ev) {
+      var handle = ev.target.closest(".rt-drag");
+      if (!handle) return;
+      drag = { row: handle.closest(".rt-row"), list: handle.closest(".rt-list") };
+      drag.row.classList.add("dragging");
+      ev.preventDefault();
+    });
+    document.addEventListener("pointermove", function (ev) {
+      if (!drag) return;
+      var over = document.elementFromPoint(ev.clientX, ev.clientY);
+      over = over && over.closest(".rt-row");
+      if (!over || over === drag.row || over.parentNode !== drag.list) return;
+      var rect = over.getBoundingClientRect();
+      drag.list.insertBefore(drag.row, ev.clientY < rect.top + rect.height / 2 ? over : over.nextSibling);
+    });
+    var end = function () {
+      if (!drag) return;
+      var d = drag;
+      drag = null;
+      d.row.classList.remove("dragging");
+      var id = d.list.closest(".rt-card").dataset.id, tasks = tasksOf(id);
+      var order = Array.prototype.map.call(d.list.querySelectorAll(".rt-row"), function (r) { return +r.dataset.i; });
+      if (order.some(function (i, pos) { return i !== pos; })) saveRoutine(id, { tasks: order.map(function (i) { return tasks[i]; }) });
+    };
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
+  })();
+
+  // drops a routine into the day from time t; unfinished tasks it would run
+  // into are pushed down so nothing overlaps
+  function insertRoutine(routine, t) {
+    var dayK = scheduleBetaViewDate;
+    var now = new Date().toISOString();
+    queueMutation(function (s) {
+      var rows = scheduleBetaRows(s, dayK);
+      var timed = rows.filter(function (r) { return r.time; });
+      var others = rows.filter(function (r) { return !r.time; });
+      var at = 0;
+      while (at < timed.length && hhmmToMinutes(timed[at].time) < hhmmToMinutes(t)) at++;
+      var clock = hhmmToMinutes(t);
+      var block = routine.tasks.map(function (item) {
+        var mins = routineMins(item);
+        var row = { time: minutesToHHMM(clock), text: item.task, category: item.category, plannedMin: mins, done: "", loggedEntryId: "", updatedAt: now };
+        clock += mins;
+        return row;
+      });
+      var after = timed.slice(at);
+      var delta = after.length ? clock - hhmmToMinutes(after[0].time) : 0;
+      if (delta > 0) after = after.map(function (r) {
+        return r.done === "yes" ? r : Object.assign({}, r, { time: minutesToHHMM(hhmmToMinutes(r.time) + delta) });
+      });
+      var all = timed.slice(0, at).concat(block, after, others).map(function (r) { return Object.assign({}, r, { updatedAt: now }); });
+      setScheduleBetaRows(s, dayK, all);
+      syncScheduleBetaLoggedEntries(s, dayK);
+      return s;
+    });
+  }
+  // pick a routine, then type its start time
+  function openRoutineSheet() {
+    if (sbQuickEl) return;
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet sbr"></div>';
+    var sheet = el.querySelector(".sb-sheet");
+    var chosen = null, agoN = 0;
+    var head = function (title) {
+      return '<div class="sb-sheet-head"><div class="sb-sheet-title">' + escapeHtml(title) + "</div>" +
+        '<button type="button" class="iconbtn sbr-close" aria-label="Close"><i data-lucide="x"></i></button></div>';
+    };
+    var preview = function () {
+      var t = normTime(sheet.querySelector(".sbr-time").value);
+      var clock = t ? hhmmToMinutes(t) : null;
+      sheet.querySelector(".sbr-preview").innerHTML = chosen.tasks.map(function (item) {
+        var mins = routineMins(item);
+        var when = clock == null ? "--:--" : minutesToHHMM(clock);
+        if (clock != null) clock += mins;
+        return '<div class="sbr-line"><span class="sbr-when">' + when + '</span><span class="sbr-what">' + escapeHtml(item.task) +
+          '</span><span class="sbr-len">' + fmtMins(mins) + "</span></div>";
+      }).join("");
+    };
+    var submit = function () {
+      var timeEl = sheet.querySelector(".sbr-time"), t = normTime(timeEl.value);
+      if (!t) { timeEl.focus(); return; }
+      closeQuickAdd(true); // the insert re-renders, which settles the history entry
+      insertRoutine(chosen, t);
+    };
+    var showList = function () {
+      sheet.innerHTML = head("Start routine") + routineList().map(function (r) {
+        return '<button type="button" class="sbr-pick" data-id="' + escapeHtml(r.id) + '"><b>' + escapeHtml(r.name) + "</b><span>" + escapeHtml(routineSummary(r)) + "</span></button>";
+      }).join("") + '<button type="button" class="btn btn-ghost btn-small sbr-manage">Edit routines</button>';
+      if (window.lucide) lucide.createIcons();
+    };
+    var showTime = function () {
+      sheet.innerHTML = head(chosen.name) +
+        '<div class="field"><label class="lbl"><i data-lucide="clock"></i>Start time</label><div class="time-wrap">' +
+          '<input type="text" class="time-in sbr-time" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" placeholder="0930" aria-label="Start time, 24-hour, type four digits">' +
+          '<button type="button" class="btn btn-ghost btn-small" data-act="sbr-now">Now</button>' +
+          '<button type="button" class="btn btn-ghost btn-small" data-act="sbr-ago">-1m</button>' +
+        "</div></div>" +
+        '<div class="sbr-preview"></div>' +
+        '<div class="form-actions"><button type="button" class="btn btn-primary sbr-go"><i data-lucide="check"></i>Add ' + chosen.tasks.length + " tasks</button></div>";
+      if (window.lucide) lucide.createIcons();
+      var timeEl = sheet.querySelector(".sbr-time");
+      attachTimeInput(timeEl);
+      timeEl.addEventListener("input", function () {
+        preview();
+        // four digits in: close the keyboard so the times can be checked
+        if (timeEl.value.replace(/\D/g, "").length === 4 && normTime(timeEl.value)) timeEl.blur();
+      });
+      timeEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
+      preview();
+      timeEl.focus();
+    };
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".sbr-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
+      if (ev.target.closest(".sbr-manage")) { closeQuickAdd(true); sbHistPushed = false; goToRoutines(); return; }
+      var pick = ev.target.closest(".sbr-pick");
+      if (pick) {
+        chosen = routineList().filter(function (r) { return r.id === pick.dataset.id; })[0];
+        if (!chosen) return;
+        if (!chosen.tasks.length || chosen.tasks.some(function (t) { return !routineMins(t); })) {
+          alert(chosen.tasks.length ? "Some tasks in this routine have no duration. Add it under Menu \u2192 Routines." : "This routine has no tasks yet. Add them under Menu \u2192 Routines.");
+          return;
+        }
+        showTime();
+        return;
+      }
+      var timeEl = sheet.querySelector(".sbr-time");
+      if (ev.target.closest('[data-act="sbr-now"]')) { timeEl.value = nowHHMM(); preview(); return; }
+      var ago = ev.target.closest('[data-act="sbr-ago"]');
+      if (ago) { agoN = (agoN % 5) + 1; ago.textContent = "-" + agoN + "m"; timeEl.value = hhmmMinsAgo(agoN); preview(); return; }
+      if (ev.target.closest(".sbr-go")) submit();
+    });
+    document.body.appendChild(el);
+    sbQuickEl = el;
+    syncSheetHistory(true);
+    showList();
   }
 
   // ---------- compare page ----------
@@ -3516,6 +3868,8 @@
     var hasLater = rows.some(function (r) { return !r.time && r.text; });
     var blankIdx = -1;
     rows.some(function (r, i) { if (!r.time && !r.text) { blankIdx = i; return true; } return false; });
+    var dayEmpty = !rows.some(function (r) { return r.time || r.text; });
+    var hasRoutines = routineList().length > 0;
     box.innerHTML =
       '<div class="sb-daynav">' +
         '<button type="button" class="iconbtn" id="sbDayPrev" aria-label="Previous day"><i data-lucide="chevron-left"></i></button>' +
@@ -3530,6 +3884,9 @@
         '<i data-lucide="' + (scheduleBetaShowDone ? "chevron-up" : "chevron-down") + '"></i>' +
         (scheduleBetaShowDone ? "Hide older completed tasks" : "Show earlier tasks · " + olderCount + " completed") + "</button>" : "") +
       sbSleepCardsHtml(dayK) +
+      (dayEmpty ? '<button type="button" class="sb-routine-card" id="sbRoutineBtn"><i data-lucide="repeat"></i><span><b>' +
+        (hasRoutines ? "Start routine" : "Set up a routine") + "</b><small>" +
+        (hasRoutines ? "Fill the day with your usual tasks" : "The tasks you do every day, added in one go") + "</small></span></button>" : "") +
       (scheduleBetaInsertAfter === -2 ? scheduleBetaInsertFormHtml(-1) : "") +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
       // the blank slot itself is shown as a floating "Add task" button instead
@@ -3538,6 +3895,7 @@
       "</div>" +
       (blankIdx >= 0 && scheduleBetaExpandedIdx !== blankIdx ?
         '<button type="button" class="sb-fab" id="sbFab" data-idx="' + blankIdx + '"><i data-lucide="plus"></i>Add task</button>' : "") +
+      (!dayEmpty && hasRoutines ? '<div><button type="button" class="btn btn-ghost btn-small" id="sbRoutineBtn"><i data-lucide="repeat"></i>Add routine</button></div>' : "") +
       '<div class="sb-extras-label">More</div>' +
       '<div style="margin:0 0 0.8rem;"><button type="button" class="btn btn-ghost btn-small" id="sbUndoBtn"' +
         (scheduleBetaUndoStack.length ? "" : " disabled") + ' title="Undo the last change (up to ' + SB_UNDO_MAX + ' steps)">' +
@@ -4589,6 +4947,7 @@
       s.deletedTaskCatalog[oldTask] = iso;
       reviveTaskCatalog(s, target);
       followChip(s, "tasks", oldTask, target);
+      renameInRoutines(s, "task", oldTask, target);
       return s;
     });
   }
@@ -4646,6 +5005,7 @@
       s.deletedCategories = Object.assign({}, s.deletedCategories);
       s.deletedCategories[oldName] = now;
       followChip(s, "categories", oldName, target);
+      renameInRoutines(s, "category", oldName, target);
       return s;
     });
   }
@@ -5024,6 +5384,10 @@
       if (openMenu) openMenu.remove();
     }
     if (ev.target.closest("#sbUndoBtn")) { undoScheduleBeta(); return; }
+    if (ev.target.closest("#sbRoutineBtn")) {
+      if (routineList().length) openRoutineSheet(); else goToRoutines();
+      return;
+    }
     if (ev.target.closest("#sbDayPrev")) {
       scheduleBetaViewDate = dateKey(new Date(keyToDate(scheduleBetaViewDate).getTime() - 86400000));
       scheduleBetaExpandedIdx = -1; scheduleBetaInsertAfter = -1;
