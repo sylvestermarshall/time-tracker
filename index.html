@@ -236,7 +236,7 @@
   /* touch-action: none keeps the browser from hijacking the gesture as a page
      scroll the instant a finger lands on the handle, so pointermove reorder
      logic gets every move event */
-  .chip-drag { touch-action: none; }
+
   .goal-cat { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.6rem; font-weight: 700; }
   .goal-cat-name { min-width: 0; overflow-wrap: break-word; }
   .goal-row .goal-input {
@@ -694,6 +694,17 @@
   .sbq-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .sbq-chips .chip { padding: 0.55rem 0.85rem; font-size: 0.95rem; }
   .sbq-chips .chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .sbq-chips .chip { position: relative; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .sbq-chips .sbq-add { display: inline-flex; align-items: center; gap: 0.25rem; background: transparent; border-style: dashed; }
+  .sbq-chips .sbq-add[hidden] { display: none; }
+  .sbq-add svg { width: 0.95rem; height: 0.95rem; }
+  .sbq-chips input.sbq-new[type="text"] { width: 11rem; padding: 0.5rem 0.75rem; }
+  .sbq-chips .chip.editing { border-color: var(--accent); }
+  .sbq-chips .chip.dragging { transform: scale(1.08); box-shadow: var(--shadow); }
+  .chip-x {
+    position: absolute; top: -0.55rem; right: -0.55rem; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; background: #f23f43; color: #fff; font-size: 1rem; line-height: 1;
+  }
   /* desktop: a plain inline "+ Add task" line right after the last task */
   @media (hover: hover) and (pointer: fine) {
     .sb-fab {
@@ -816,10 +827,6 @@
     <div id="helpBody"></div>
   </div>
 
-  <!-- CHIPS: reorder / remove the log form's quick-pick chips -->
-  <div id="chipsPage" hidden>
-    <div id="chipsList"></div>
-  </div>
 
   <!-- TREND: one category's daily total across a custom date range -->
   <div id="trendPage" hidden>
@@ -1139,12 +1146,9 @@
       // pre-rename gist snapshot overwrite a task's just-moved category
       // right back to the old one on the next sync
       taskCatalogUpdatedAt: {},
-      // manual order / hide-from-chips for the log form's quick-pick chips —
-      // a display preference, not catalog data, so it's kept separate from
-      // taskCatalog/categories and needs no tombstone: hiding is a plain list,
-      // and re-creating the same name elsewhere (reviveChipHidden) undoes it
-      chipOrder: { categories: [], tasks: [] },
-      chipHidden: { categories: [], tasks: [] },
+      // quick-pick chips, only ones added by hand: "tasks\nName" -> {o: position,
+      // at: last change, gone: deleted}. Newest change per chip wins in a merge
+      chips: {},
       deletedIds: {},
       deletedCategories: {}, categoryRevivals: {},
       deletedTaskCatalog: {}, taskCatalogRevivals: {},
@@ -1445,23 +1449,17 @@
       .map(function (s) { return { id: s.id, entryId: s.entryId, at: new Date(s.at).toISOString() }; })
       .sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
 
-    function sanitizeNameList(arr) {
-      return uniq((Array.isArray(arr) ? arr : []).filter(function (n) { return typeof n === "string" && n; }));
-    }
-    var chipOrder = {
-      categories: sanitizeNameList(raw.chipOrder && raw.chipOrder.categories),
-      tasks: sanitizeNameList(raw.chipOrder && raw.chipOrder.tasks)
-    };
-    var chipHidden = {
-      categories: sanitizeNameList(raw.chipHidden && raw.chipHidden.categories),
-      tasks: sanitizeNameList(raw.chipHidden && raw.chipHidden.tasks)
-    };
+    var chips = {};
+    Object.keys(raw.chips && typeof raw.chips === "object" ? raw.chips : {}).forEach(function (k) {
+      var c = raw.chips[k];
+      if (c && /^(tasks|categories)\n./.test(k)) chips[k] = { o: +c.o || 0, at: String(c.at || ""), gone: !!c.gone };
+    });
 
     return {
       entries: entries, categories: Object.keys(catSet).sort(),
       goals: goals, goalKinds: goalKinds, taskGoals: taskGoals, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chipOrder: chipOrder, chipHidden: chipHidden,
+      chips: chips,
       deletedIds: deletedIds,
       deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
@@ -1524,7 +1522,8 @@
     (a.focusSwitches || []).concat(b.focusSwitches || []).forEach(function (s) { switchesById[s.id] = s; });
     var focusSwitches = Object.keys(switchesById).map(function (k) { return switchesById[k]; });
 
-    function mergeOrder(x, y) { return uniq((x || []).concat(y || [])); }
+    var chips = Object.assign({}, a.chips);
+    Object.keys(b.chips || {}).forEach(function (k) { if (!chips[k] || b.chips[k].at > chips[k].at) chips[k] = b.chips[k]; });
     // a plain Object.assign would let whichever side merges in *last* win a
     // key present on both sides, tombstone or not — fine for a value that
     // never changes in place, but taskCatalog[k]'s value (which category a
@@ -1555,14 +1554,7 @@
       taskDefaultDur: Object.assign({}, a.taskDefaultDur, b.taskDefaultDur),
       taskCatalog: mergeTaskCatalog(a.taskCatalog, b.taskCatalog, a.taskCatalogUpdatedAt, b.taskCatalogUpdatedAt),
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chipOrder: {
-        categories: mergeOrder((a.chipOrder || {}).categories, (b.chipOrder || {}).categories),
-        tasks: mergeOrder((a.chipOrder || {}).tasks, (b.chipOrder || {}).tasks)
-      },
-      chipHidden: {
-        categories: mergeOrder((a.chipHidden || {}).categories, (b.chipHidden || {}).categories),
-        tasks: mergeOrder((a.chipHidden || {}).tasks, (b.chipHidden || {}).tasks)
-      },
+      chips: chips,
       deletedIds: deletedIds, deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
@@ -2221,8 +2213,6 @@
       route = "data";
     } else if (h === "help") {
       route = "help";
-    } else if (h === "chips") {
-      route = "chips";
     } else if (h === "trend") {
       route = "trend";
     } else if (h === "abc") {
@@ -2255,21 +2245,19 @@
     var isHome = route === "schedulebeta" && !h, isGoals = route === "goals", isOverview = route === "overview";
     var isCategories = route === "categories", isMenu = route === "menu", isCompare = route === "compare";
     var isCompareDetail = route === "compareDetail";
-    var isChips = route === "chips";
     var isHelp = route === "help";
     var isData = route === "data";
     var isTrend = route === "trend";
     var isAbc = route === "abc";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isChips || isTrend || isAbc || isScheduleBeta || isHelp || isData;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData;
     document.getElementById("backHome").hidden = isScheduleBeta;
     document.getElementById("daynav").hidden = !dated;
     document.getElementById("goalsPage").hidden = !isGoals;
     document.getElementById("overviewPage").hidden = !isOverview;
     document.getElementById("categoriesPage").hidden = !isCategories;
     document.getElementById("menuPage").hidden = !isMenu;
-    document.getElementById("chipsPage").hidden = !isChips;
     document.getElementById("helpPage").hidden = !isHelp;
     document.getElementById("dataPage").hidden = !isData;
     updateSyncPillVisibility();
@@ -2288,7 +2276,6 @@
   function goToMenu() { location.hash = "#menu"; }
   function goToData() { location.hash = "#data"; }
   function goToHelp() { location.hash = "#help"; }
-  function goToChips() { location.hash = "#chips"; }
   function goToTrend() { location.hash = "#trend"; }
   function goToAbc() { location.hash = "#abc"; }
   function goToScheduleBeta() { location.hash = "#schedulebeta"; }
@@ -2314,7 +2301,6 @@
     if (route === "overview") { renderHeads(); renderOverview(); return; }
     if (route === "categories") { renderCategories(); return; }
     if (route === "menu") { renderMenu(); return; }
-    if (route === "chips") { renderChipsPage(); return; }
     if (route === "help") { renderHelpPage(); return; }
     if (route === "data") { document.getElementById("pageTitle").textContent = "Data"; return; }
     if (route === "trend") { renderTrend(); return; }
@@ -2555,7 +2541,6 @@
     { act: "menu-compare", icon: "git-compare", label: "Compare", go: goToCompare },
     { act: "menu-goals", icon: "target", label: "Goals", go: goToGoals },
     { act: "menu-tasks", icon: "list-checks", label: "Tasks", go: goToTasks },
-    { act: "menu-chips", icon: "grip-vertical", label: "Quick-pick chips", go: goToChips },
     { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
     { act: "menu-data", icon: "database", label: "Data", go: goToData },
     { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp },
@@ -2610,7 +2595,7 @@
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
         "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
-        "<b>Quick add</b>: swipe up on <b>Add task</b> (on a computer, double-click it), type the time, then tap a task.",
+        "<b>Quick add</b>: swipe up on <b>Add task</b> (on a computer, double-click it), type the time, then tap a task. <b>+ Add</b> makes a new chip; press and hold a chip to delete it (<b>×</b>) or drag it into order.",
         "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
         "<b>Not recorded…</b> (today only) fills the time since your last task, up to right now, as a “Not recorded” task (start time pre-filled, editable). Tick it done when you want it counted.",
@@ -2632,7 +2617,6 @@
         "<b>Compare</b> — pick two dates and up to 3 categories to compare hour by hour.",
         "<b>Goals</b> — a daily target time for each category.",
         "<b>Tasks</b> — a default duration for a task (it fills in automatically) and an optional daily budget.",
-        "<b>Quick-pick chips</b> — reorder or hide the one-tap task and category buttons.",
         "<b>Category trend</b> — one category's daily total over a date range.",
         "<b>Data</b> — sync status and backup / restore.",
         "<b>Install app</b> — add Time Tracker to your phone's home screen."
@@ -2642,35 +2626,6 @@
         "<b>Menu → Data → Backup / restore</b> lets you save your data as a file or restore it.",
         "The installed app works offline and syncs again when you're back online. If an <b>Update available</b> button appears, tap it to load the latest version."
       ]);
-  }
-
-  // ---------- quick-pick chips page: reorder / remove the log form's chips ----------
-  function renderChipsPage() {
-    document.getElementById("pageTitle").textContent = "Quick-pick chips";
-    var box = document.getElementById("chipsList");
-    function chipRow(name) {
-      return '<div class="goal-row" data-name="' + escapeHtml(name) + '">' +
-        '<button type="button" class="goal-move chip-drag" aria-label="Drag to reorder" title="Drag to reorder">' +
-          '<i data-lucide="grip-vertical"></i></button>' +
-        '<span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(name) + "</span></span>" +
-        '<button type="button" class="btn btn-ghost btn-small" data-act="delete-chip">Remove</button>' +
-      "</div>";
-    }
-    function section(kind, label, sub, names) {
-      return '<div class="goal-section">' +
-        '<div class="goal-section-label">' + label + "</div>" +
-        '<div class="goal-section-sub">' + sub + "</div>" +
-        '<div class="chip-order-list" data-kind="' + kind + '">' +
-          (names.length ? names.map(chipRow).join("") : '<div class="goal-section-hint">Nothing here yet.</div>') +
-        "</div>" +
-      "</div>";
-    }
-    var taskNames = orderedNames(visibleNames("tasks", allTaskNames()), state.chipOrder.tasks, taskCounts());
-    var catNames = orderedNames(visibleNames("categories", manageableCategories()), state.chipOrder.categories, categoryCounts());
-    box.innerHTML =
-      '<p class="goals-intro">Drag the handle on the left to set the order these show up when adding a task — most-used-first until you rearrange. Remove one you don’t want; it comes back on its own the next time you log or add it again.</p>' +
-      section("tasks", "Task chips", "Shown above the Tasks field.", taskNames) +
-      section("categories", "Category chips", "Shown above the Category field.", catNames);
   }
 
   // ---------- compare page ----------
@@ -3080,12 +3035,12 @@
     return '<div class="schedule-row-wrap">' + form + "</div>";
   }
   // quick-pick chips for whichever Schedule Beta form is currently open —
-  // same source data (taskCatalog/categories/chipOrder/chipHidden) as the
+  // the same hand-made chips as Quick add; same fields as the
   // real log form on Home, read-only here; this page never writes to any of
   // them. prefix is "sbe" (row edit) or "sbi" (mid-list insert).
   function renderScheduleBetaFormChips(editBox, prefix) {
-    var taskNames = orderedNames(visibleNames("tasks", allTaskNames()), state.chipOrder.tasks, taskCounts());
-    var catNames = orderedNames(visibleNames("categories", manageableCategories()), state.chipOrder.categories, categoryCounts());
+    var taskNames = chipNames("tasks");
+    var catNames = chipNames("categories");
     editBox.querySelector("." + prefix + "-task-chips").innerHTML = taskNames.map(function (t) {
       return '<button type="button" class="chip" data-name="' + escapeHtml(t) + '">' + escapeHtml(t) + "</button>";
     }).join("");
@@ -3267,6 +3222,7 @@
   var sbQuickEl = null;
   function closeQuickAdd(keepHistory) {
     if (!sbQuickEl) return;
+    if (sbQuickEl.sbqCleanup) sbQuickEl.sbqCleanup();
     sbQuickEl.remove();
     sbQuickEl = null;
     if (!keepHistory) syncSheetHistory(false);
@@ -3274,11 +3230,12 @@
   function openQuickAdd() {
     if (sbQuickEl) return;
     var sug = newTaskTimeSuggestion();
-    var picked = "", agoN = 0;
-    var chips = function (names) {
-      return names.map(function (n) { return '<button type="button" class="chip" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + "</button>"; }).join("");
+    var picked = "", pickedCat = "", agoN = 0;
+    var chipHtml = function (n) { return '<button type="button" class="chip" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + "</button>"; };
+    var group = function (kind) {
+      return '<div class="sbq-chips" data-kind="' + kind + '">' + chipNames(kind).map(chipHtml).join("") +
+        '<button type="button" class="chip sbq-add"><i data-lucide="plus"></i>Add</button></div>';
     };
-    var tasks = orderedNames(visibleNames("tasks", allTaskNames()), state.chipOrder.tasks, taskCounts()).slice(0, 30);
     var el = document.createElement("div");
     el.className = "sb-sheet-wrap sbq-wrap";
     el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet sbq">' +
@@ -3290,10 +3247,8 @@
         '<button type="button" class="btn btn-ghost btn-small" data-act="sbq-now">Now</button>' +
         '<button type="button" class="btn btn-ghost btn-small" data-act="sbq-ago">-1m</button>' +
       "</div></div>" +
-      '<div class="sbq-tasks"><label class="lbl"><i data-lucide="zap"></i>Tasks</label><div class="sbq-chips">' +
-        (tasks.length ? chips(tasks) : '<span class="sbq-none">No saved tasks yet.</span>') + "</div></div>" +
-      '<div class="sbq-cats" hidden><label class="lbl"><i data-lucide="layout-grid"></i><span class="sbq-cat-for"></span></label><div class="sbq-chips">' +
-        chips(orderedNames(visibleNames("categories", manageableCategories()), state.chipOrder.categories, categoryCounts())) + "</div></div>" +
+      '<div class="sbq-tasks"><label class="lbl"><i data-lucide="zap"></i>Tasks</label>' + group("tasks") + "</div>" +
+      '<div class="sbq-cats"><label class="lbl"><i data-lucide="layout-grid"></i><span class="sbq-cat-for">Category</span></label>' + group("categories") + "</div>" +
     "</div>";
     document.body.appendChild(el);
     sbQuickEl = el;
@@ -3303,6 +3258,11 @@
     var timeEl = el.querySelector(".sbq-time");
     var catsBox = el.querySelector(".sbq-cats");
     attachTimeInput(timeEl);
+    function mark(kind, name) {
+      el.querySelectorAll('.sbq-chips[data-kind="' + kind + '"] .chip').forEach(function (c) {
+        c.classList.toggle("active", !!name && c.dataset.name === name);
+      });
+    }
     function finish(category) {
       var t = normTime(timeEl.value);
       if (!t) { timeEl.focus(); return; }
@@ -3310,21 +3270,115 @@
       scheduleBetaRows(state, scheduleBetaViewDate).some(function (r, i) { if (!r.time && !r.text) { bi = i; return true; } return false; });
       if (bi < 0) return;
       var name = picked;
+      // a task with no category yet remembers the one picked for it
+      if (category && !state.taskCatalog[name]) addTaskCatalog(name, category);
       closeQuickAdd(true); // the save re-renders, which settles the history entry
       commitScheduleBetaRow(bi, t, name, category, true, true);
     }
     // saves once there's a task, a time and a category; asks for what's missing
     function advance() {
       if (!picked) return;
-      var cat = state.taskCatalog[picked] || "";
-      var needCat = !cat && !!catsBox.querySelector(".chip");
-      catsBox.hidden = !needCat;
-      el.querySelector(".sbq-cat-for").textContent = "Category for " + picked;
+      var cat = pickedCat || state.taskCatalog[picked] || "";
+      mark("categories", cat);
+      el.querySelector(".sbq-cat-for").textContent = cat ? "Category" : "Category for " + picked;
       if (!normTime(timeEl.value)) { timeEl.focus(); return; }
-      if (needCat) { timeEl.blur(); catsBox.scrollIntoView({ block: "end" }); return; }
+      if (!cat) { timeEl.blur(); catsBox.scrollIntoView({ block: "end", behavior: "smooth" }); return; }
       finish(cat);
     }
-    function setTime(v) { timeEl.value = v; timeEl.blur(); if (picked && catsBox.hidden) advance(); }
+    function setTime(v) { timeEl.value = v; timeEl.blur(); if (picked && (pickedCat || state.taskCatalog[picked])) advance(); }
+    // the "+ Add" chip turns into a text box; Enter or tapping away creates it
+    function startAdd(btn) {
+      var box = btn.parentNode, kind = box.dataset.kind;
+      var input = document.createElement("input");
+      input.type = "text";
+      input.className = "sbq-new";
+      input.placeholder = kind === "tasks" ? "New task" : "New category";
+      input.setAttribute("enterkeyhint", "done");
+      input.autocomplete = "off";
+      btn.hidden = true;
+      box.appendChild(input);
+      input.focus();
+      input.scrollIntoView({ block: "nearest" });
+      input.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") input.value = "";
+        if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); input.blur(); }
+      });
+      input.addEventListener("blur", function () {
+        var v = input.value.trim().replace(/\s+/g, " ");
+        input.remove();
+        btn.hidden = false;
+        if (!v || findCaseInsensitive(chipNames(kind), v)) return;
+        var name = findCaseInsensitive(kind === "tasks" ? allTaskNames() : manageableCategories(), v) || v;
+        if (kind === "categories") addCategoryOnly(name);
+        addChip(kind, name);
+        btn.insertAdjacentHTML("beforebegin", chipHtml(name));
+      });
+    }
+    // long-press a chip: an x appears to delete it, and it can be dragged to
+    // reorder (with a mouse, dragging works straight away)
+    var press = null, swallow = false;
+    function disarm() {
+      el.querySelectorAll(".chip.editing").forEach(function (c) {
+        c.classList.remove("editing", "dragging");
+        var x = c.querySelector(".chip-x");
+        if (x) x.remove();
+      });
+    }
+    function arm() {
+      if (!press || press.armed) return;
+      disarm();
+      press.armed = true;
+      swallow = true;
+      press.chip.classList.add("editing");
+      press.chip.insertAdjacentHTML("beforeend", '<span class="chip-x" role="button" aria-label="Delete chip">&times;</span>');
+      if (navigator.vibrate) navigator.vibrate(15);
+    }
+    el.addEventListener("pointerdown", function (ev) {
+      swallow = false;
+      var chip = ev.target.closest(".chip[data-name]");
+      if (!chip || ev.target.closest(".chip-x") || ev.button) return;
+      press = { chip: chip, x: ev.clientX, y: ev.clientY, mouse: ev.pointerType === "mouse", armed: false, moved: false };
+      press.timer = setTimeout(arm, 450);
+    });
+    function onMove(ev) {
+      if (!press) return;
+      if (!press.moved) {
+        if (Math.abs(ev.clientX - press.x) < 8 && Math.abs(ev.clientY - press.y) < 8) return;
+        // a finger moving before the hold is up is a scroll, not a drag
+        if (!press.armed && !press.mouse) { endPress(); return; }
+        arm();
+        press.moved = true;
+        press.chip.classList.add("dragging");
+      }
+      var over = document.elementFromPoint(ev.clientX, ev.clientY);
+      over = over && over.closest(".chip[data-name]");
+      if (!over || over === press.chip || over.parentNode !== press.chip.parentNode) return;
+      var after = press.chip.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
+      over.parentNode.insertBefore(press.chip, after ? over.nextSibling : over);
+    }
+    function endPress() {
+      if (!press) return;
+      clearTimeout(press.timer);
+      var p = press;
+      press = null;
+      if (!p.moved) return;
+      var box = p.chip.parentNode;
+      disarm();
+      orderChips(box.dataset.kind, Array.prototype.map.call(box.querySelectorAll(".chip[data-name]"), function (c) { return c.dataset.name; }));
+    }
+    function holdScroll(ev) { if (press && press.armed) ev.preventDefault(); }
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", endPress);
+    document.addEventListener("pointercancel", endPress);
+    el.addEventListener("touchmove", holdScroll, { passive: false });
+    el.addEventListener("contextmenu", function (ev) { if (ev.target.closest(".chip")) ev.preventDefault(); });
+    el.sbqCleanup = function () {
+      if (press) clearTimeout(press.timer);
+      press = null;
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", endPress);
+      document.removeEventListener("pointercancel", endPress);
+    };
     // "-" steps back a minute and space means Now, as in the other time fields
     timeEl.addEventListener("input", function () {
       var v = timeEl.value;
@@ -3352,11 +3406,29 @@
         timeEl.value = hhmmMinsAgo(agoN);
         return;
       }
-      var chip = ev.target.closest(".chip");
+      var x = ev.target.closest(".chip-x");
+      if (x) {
+        var gone = x.parentNode, kind = gone.parentNode.dataset.kind;
+        if (kind === "tasks" && picked === gone.dataset.name) picked = "";
+        if (kind === "categories" && pickedCat === gone.dataset.name) pickedCat = "";
+        gone.remove();
+        removeChip(kind, gone.dataset.name);
+        return;
+      }
+      if (swallow) { swallow = false; return; } // the click that ends a long-press
+      if (el.querySelector(".chip.editing")) { disarm(); return; }
+      var add = ev.target.closest(".sbq-add");
+      if (add) { startAdd(add); return; }
+      var chip = ev.target.closest(".chip[data-name]");
       if (!chip) return;
-      if (chip.closest(".sbq-cats")) { finish(chip.dataset.name); return; }
+      if (chip.closest(".sbq-cats")) {
+        pickedCat = chip.dataset.name;
+        mark("categories", pickedCat);
+        if (picked) advance();
+        return;
+      }
       picked = chip.dataset.name;
-      el.querySelectorAll(".sbq-tasks .chip").forEach(function (c) { c.classList.toggle("active", c === chip); });
+      mark("tasks", picked);
       advance();
     });
     if (!sug.time) timeEl.focus();
@@ -3862,8 +3934,6 @@
         createdAt: now, updatedAt: now
       });
       if (cat && s.categories.indexOf(cat) < 0) s.categories.push(cat);
-      reviveChipHidden(s, "categories", cat);
-      reviveChipHidden(s, "tasks", tsk);
       return s;
     });
   }
@@ -4049,8 +4119,6 @@
       });
       if (changed) {
         if (cat && s.categories.indexOf(cat) < 0) s.categories.push(cat);
-        reviveChipHidden(s, "categories", cat);
-        reviveChipHidden(s, "tasks", tsk);
       }
     });
   }
@@ -4304,8 +4372,6 @@
           createdAt: now, updatedAt: now
         });
         if (cat && s.categories.indexOf(cat) < 0) s.categories.push(cat);
-        reviveChipHidden(s, "categories", cat);
-        reviveChipHidden(s, "tasks", tsk);
       }
       if (entryIdToRemove) {
         s.entries = s.entries.filter(function (e) { return e.id !== entryIdToRemove; });
@@ -4339,8 +4405,6 @@
       rows.push({ time: startHHMM, text: LABEL, category: LABEL, plannedMin: dur, done: "", loggedEntryId: "", updatedAt: now });
       setScheduleBetaRows(s, dayK, rows);
       if (s.categories.indexOf(LABEL) < 0) s.categories.push(LABEL);
-      reviveChipHidden(s, "categories", LABEL);
-      reviveChipHidden(s, "tasks", LABEL);
       return s;
     });
     scheduleBetaGapOpen = false;
@@ -4512,15 +4576,6 @@
     s.taskCatalogRevivals = Object.assign({}, s.taskCatalogRevivals);
     s.taskCatalogRevivals[task] = new Date().toISOString();
   }
-  // a chip you removed from the quick-pick row comes back the moment you use
-  // or (re-)create that same name again, no separate "restore" step needed
-  function reviveChipHidden(s, kind, name) {
-    if (!name) return;
-    var arr = (s.chipHidden && s.chipHidden[kind]) || [];
-    if (arr.indexOf(name) === -1) return;
-    s.chipHidden = Object.assign({}, s.chipHidden);
-    s.chipHidden[kind] = arr.filter(function (n) { return n !== name; });
-  }
   function addCategoryOnly(name) {
     name = name.trim();
     if (!name) return;
@@ -4528,7 +4583,6 @@
       var cat = findCaseInsensitive(s.categories, name) || name;
       if (s.categories.indexOf(cat) < 0) s.categories = s.categories.concat([cat]);
       reviveCategory(s, cat);
-      reviveChipHidden(s, "categories", cat);
       return s;
     });
   }
@@ -4545,8 +4599,6 @@
       if (s.categories.indexOf(cat) < 0) s.categories = s.categories.concat([cat]);
       reviveCategory(s, cat);
       reviveTaskCatalog(s, tsk);
-      reviveChipHidden(s, "tasks", tsk);
-      reviveChipHidden(s, "categories", cat);
       return s;
     });
   }
@@ -4560,6 +4612,7 @@
       // pull-and-merge would just bring the removed task right back
       s.deletedTaskCatalog = Object.assign({}, s.deletedTaskCatalog);
       s.deletedTaskCatalog[task] = iso;
+      followChip(s, "tasks", task, "");
       return s;
     });
   }
@@ -4583,6 +4636,7 @@
       s.deletedTaskCatalog = Object.assign({}, s.deletedTaskCatalog);
       s.deletedTaskCatalog[oldTask] = iso;
       reviveTaskCatalog(s, target);
+      followChip(s, "tasks", oldTask, target);
       return s;
     });
   }
@@ -4639,6 +4693,7 @@
       // tombstone, same as deleteCategory's tombstone already does.)
       s.deletedCategories = Object.assign({}, s.deletedCategories);
       s.deletedCategories[oldName] = now;
+      followChip(s, "categories", oldName, target);
       return s;
     });
   }
@@ -4671,6 +4726,7 @@
       // every sync push, even if the gist still has the pre-delete category
       s.deletedCategories = Object.assign({}, s.deletedCategories);
       s.deletedCategories[name] = iso;
+      followChip(s, "categories", name, "");
       return s;
     });
   }
@@ -4822,11 +4878,6 @@
     return hide;
   }
 
-  // quick-pick chips: every category/task you've defined or ever logged,
-  // minus ones you've removed on the "Quick-pick chips" menu page. Order is
-  // most-used-first until you drag them into a manual order there, at which
-  // point that order wins (with anything not yet placed trailing after it,
-  // most-used-first) — see orderedNames.
   function taskCounts() {
     var counts = {};
     state.entries.forEach(function (e) { if (e.task) counts[e.task] = (counts[e.task] || 0) + 1; });
@@ -4838,37 +4889,36 @@
     Object.keys(taskCounts()).forEach(function (t) { names[t] = true; });
     return Object.keys(names);
   }
-  function visibleNames(kind, names) {
-    var hidden = state.chipHidden[kind] || [];
-    return names.filter(function (n) { return hidden.indexOf(n) === -1; });
+  // quick-pick chips: only the ones added by hand (in Quick add)
+  function chipNames(kind) {
+    var pre = kind + "\n";
+    return Object.keys(state.chips)
+      .filter(function (k) { return k.indexOf(pre) === 0 && !state.chips[k].gone; })
+      .sort(function (a, b) { return state.chips[a].o - state.chips[b].o || a.localeCompare(b); })
+      .map(function (k) { return k.slice(pre.length); });
   }
-  function orderedNames(names, order, counts) {
-    var known = order.filter(function (n) { return names.indexOf(n) !== -1; });
-    var knownSet = {};
-    known.forEach(function (n) { knownSet[n] = true; });
-    var extra = names.filter(function (n) { return !knownSet[n]; })
-      .sort(function (a, b) { return (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b); });
-    return known.concat(extra);
+  function putChip(s, kind, name, o, gone) {
+    s.chips = Object.assign({}, s.chips);
+    s.chips[kind + "\n" + name] = { o: o, at: new Date().toISOString(), gone: !!gone };
   }
-  function setChipOrder(kind, order) {
-    queueMutation(function (s) {
-      var co = Object.assign({}, s.chipOrder);
-      co[kind] = order.slice();
-      s.chipOrder = co;
-      return s;
-    });
+  function addChip(kind, name) {
+    var names = chipNames(kind);
+    var last = names.length ? state.chips[kind + "\n" + names[names.length - 1]].o : 0;
+    queueMutation(function (s) { putChip(s, kind, name, last + 1); return s; });
   }
-  function hideChip(kind, name) {
-    queueMutation(function (s) {
-      var ch = Object.assign({}, s.chipHidden);
-      var arr = (ch[kind] || []).slice();
-      if (arr.indexOf(name) === -1) arr.push(name);
-      ch[kind] = arr;
-      s.chipHidden = ch;
-      return s;
-    });
+  function removeChip(kind, name) {
+    queueMutation(function (s) { putChip(s, kind, name, 0, true); return s; });
   }
-  // ---------- navigation ----------
+  function orderChips(kind, names) {
+    queueMutation(function (s) { names.forEach(function (n, i) { putChip(s, kind, n, i + 1); }); return s; });
+  }
+  // a renamed (to = new name) or deleted (to = "") task/category takes its chip along
+  function followChip(s, kind, from, to) {
+    var c = s.chips[kind + "\n" + from];
+    if (!c || c.gone) return;
+    putChip(s, kind, from, 0, true);
+    if (to) putChip(s, kind, to, c.o);
+  }
   function shiftDay(delta) {
     var d = keyToDate(viewDate);
     d.setDate(d.getDate() + delta);
@@ -5510,56 +5560,6 @@
       addTaskCatalog(ev.target.value, ev.target.closest(".goal-section").dataset.cat);
     }
   });
-
-  // ---------- quick-pick chips page: drag reorder + remove ----------
-  // Pointer Events (not HTML5 dragstart/dragover, which touchscreens don't
-  // fire) so this works with a finger, not just a mouse. Listeners live on
-  // the static #chipsList container, not the rows renderChipsPage() rebuilds
-  // each render, so they never need re-attaching.
-  (function () {
-    var chipsList = document.getElementById("chipsList");
-    var dragEl = null, dragList = null, pointerId = null;
-
-    chipsList.addEventListener("pointerdown", function (ev) {
-      var handle = ev.target.closest(".chip-drag");
-      if (!handle) return;
-      var row = handle.closest(".goal-row");
-      var list = handle.closest(".chip-order-list");
-      if (!row || !list) return;
-      dragEl = row; dragList = list; pointerId = ev.pointerId;
-      dragEl.classList.add("dragging");
-      try { handle.setPointerCapture(pointerId); } catch (e) {}
-      ev.preventDefault();
-    });
-    chipsList.addEventListener("pointermove", function (ev) {
-      if (!dragEl || ev.pointerId !== pointerId) return;
-      ev.preventDefault();
-      var overEl = document.elementFromPoint(ev.clientX, ev.clientY);
-      overEl = overEl && overEl.closest(".goal-row");
-      if (!overEl || overEl === dragEl || overEl.parentNode !== dragList) return;
-      var rect = overEl.getBoundingClientRect();
-      var before = ev.clientY < rect.top + rect.height / 2;
-      dragList.insertBefore(dragEl, before ? overEl : overEl.nextSibling);
-    });
-    function endDrag(ev) {
-      if (!dragEl || ev.pointerId !== pointerId) return;
-      dragEl.classList.remove("dragging");
-      var kind = dragList.dataset.kind;
-      var names = Array.prototype.map.call(dragList.querySelectorAll(".goal-row"), function (r) { return r.dataset.name; });
-      dragEl = null; dragList = null; pointerId = null;
-      setChipOrder(kind, names);
-    }
-    chipsList.addEventListener("pointerup", endDrag);
-    chipsList.addEventListener("pointercancel", endDrag);
-
-    chipsList.addEventListener("click", function (ev) {
-      var btn = ev.target.closest('[data-act="delete-chip"]');
-      if (!btn) return;
-      var row = btn.closest(".goal-row");
-      var kind = row.closest(".chip-order-list").dataset.kind;
-      hideChip(kind, row.dataset.name);
-    });
-  })();
 
   // keep the "now" ticking while an entry is still running
   setInterval(function () {
