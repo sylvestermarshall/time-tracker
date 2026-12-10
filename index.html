@@ -685,6 +685,15 @@
       animation: sbFade 0.15s ease;
     }
   }
+  /* quick add: a bottom card only as tall as it needs, above the keyboard */
+  .sb-fab { touch-action: none; user-select: none; -webkit-user-select: none; }
+  .sbq-wrap { bottom: var(--kb, 0px); }
+  .sb-sheet.sbq { height: auto; max-height: 100%; border-radius: 14px 14px 0 0; }
+  @media (hover: hover) and (pointer: fine) { .sb-sheet.sbq { border-radius: 14px; } }
+  .sbq-tasks, .sbq-cats { margin-top: 0.9rem; }
+  .sbq-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .sbq-chips .chip { padding: 0.55rem 0.85rem; font-size: 0.95rem; }
+  .sbq-chips .chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
   /* desktop: a plain inline "+ Add task" line right after the last task */
   @media (hover: hover) and (pointer: fine) {
     .sb-fab {
@@ -2601,6 +2610,7 @@
         "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
         "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
         "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. Completed tasks tuck away so you only see what's left; tap <b>Show earlier tasks</b> at the top to bring them back.",
+        "<b>Quick add</b>: swipe up on <b>Add task</b> (on a computer, double-click it), type the time, then tap a task.",
         "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
         "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
         "<b>Not recorded…</b> (today only) fills the time since your last task, up to right now, as a “Not recorded” task (start time pre-filled, editable). Tick it done when you want it counted.",
@@ -3032,21 +3042,26 @@
       "</div>" +
     "</div></div>";
   }
+  // new task: suggest a start time = the last task's start + its default
+  // duration; with no default, just a "Last: hh:mm" placeholder hint
+  function newTaskTimeSuggestion() {
+    var lastT = null;
+    scheduleBetaRows(state, scheduleBetaViewDate).forEach(function (r) { if (r.time && r.text) lastT = r; });
+    var lastDur = lastT && (state.taskDefaultDur[taskKey(lastT.category || "", lastT.text)] || 0);
+    if (lastDur) return { time: minutesToHHMM(hhmmToMinutes(lastT.time) + lastDur), hint: "" };
+    return { time: "", hint: lastT ? "Last: " + lastT.time : "" };
+  }
   // the expanded per-row edit form — same fields/behavior as the home log
   // form, just opened by tapping the row itself instead of living in a
   // fixed panel; mirrors how a Home timeline entry expands in place
   function scheduleBetaEditFormHtml(row, i) {
     var isNew = !row.time && !row.text;
     if (isNew && scheduleBetaDraft) { row = scheduleBetaDraft; scheduleBetaDraft = null; }
-    // new task: suggest a start time = the last task's start + its default
-    // duration; blank when that task has no default duration
     var lastHint = "";
     if (isNew && !row.time) {
-      var prevRows = scheduleBetaRows(state, scheduleBetaViewDate), lastT = null;
-      prevRows.forEach(function (r) { if (r.time && r.text) lastT = r; });
-      var lastDur = lastT && (state.taskDefaultDur[taskKey(lastT.category || "", lastT.text)] || 0);
-      if (lastDur) row = Object.assign({}, row, { time: minutesToHHMM(hhmmToMinutes(lastT.time) + lastDur) });
-      else if (lastT) lastHint = "Last: " + lastT.time;
+      var sug = newTaskTimeSuggestion();
+      if (sug.time) row = Object.assign({}, row, { time: sug.time });
+      lastHint = sug.hint;
     }
     // new tasks and "Later" tasks (no time yet) open in the slide-up sheet
     var useSheet = isNew || !row.time;
@@ -3216,6 +3231,152 @@
       '<button type="button" class="btn btn-primary" id="sbGapAdd"><i data-lucide="plus"></i>Add</button></div>' +
     "</div>";
   }
+  // saves a row from the new-task sheet or Quick add (idx = the row being filled)
+  function commitScheduleBetaRow(idx3, t3, text, category, wasUntimed, fromSheet) {
+      // "Task added · Undo" only for a brand-new task, not for a Later task getting its time
+      var before3 = scheduleBetaRows(state, scheduleBetaViewDate)[idx3] || {};
+      var nt = text.trim(), nc = category.trim();
+      var wasBlank = fromSheet && !before3.text && !before3.time;
+      var topBefore = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
+      // giving a task a start time that's already taken: it goes in first and
+      // pushes that task (and what follows) down by its duration
+      var rows3 = scheduleBetaRows(state, scheduleBetaViewDate), taken = -1;
+      if (t3 && wasUntimed) rows3.some(function (r, i) { if (i !== idx3 && r.time === t3) { taken = i; return true; } return false; });
+      if (taken >= 0) {
+        var dropLater = before3.text ? idx3 : null;
+        var dd3 = state.taskDefaultDur[taskKey(nc, nt)];
+        if (dd3) insertScheduleBetaTask(taken - 1, t3, dd3, nt, nc, dropLater);
+        else {
+          // no known duration: ask for it in the insert sheet, already filled in
+          scheduleBetaInsertDraft = { time: t3, text: nt, category: nc, drop: dropLater };
+          scheduleBetaInsertEat = false;
+          scheduleBetaInsertAfter = taken > 0 ? taken - 1 : -2; // -2 = before the first task
+          render();
+          return;
+        }
+      } else saveScheduleBetaRow(idx3, t3, text, category);
+      var topAfter = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
+      if (wasBlank && topAfter && topAfter !== topBefore) {
+        showTaskAddedToast({ time: t3, text: text, category: category }, scheduleBetaViewDate, topAfter);
+      }
+  }
+
+  // ---------- quick add: swipe up on "Add task" (desktop: double-click) ----------
+  // a second way to add: type the time, then tap a task chip — no task field.
+  // Lives on <body>, so a background re-render never wipes what's been typed
+  var sbQuickEl = null;
+  function closeQuickAdd(keepHistory) {
+    if (!sbQuickEl) return;
+    sbQuickEl.remove();
+    sbQuickEl = null;
+    if (!keepHistory) syncSheetHistory(false);
+  }
+  function openQuickAdd() {
+    if (sbQuickEl) return;
+    var sug = newTaskTimeSuggestion();
+    var picked = "", agoN = 0;
+    var chips = function (names) {
+      return names.map(function (n) { return '<button type="button" class="chip" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + "</button>"; }).join("");
+    };
+    var tasks = orderedNames(visibleNames("tasks", allTaskNames()), state.chipOrder.tasks, taskCounts()).slice(0, 30);
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet sbq">' +
+      '<div class="sb-sheet-head"><div class="sb-sheet-title">Quick add</div>' +
+        '<button type="button" class="iconbtn sbq-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+      '<div class="field"><label class="lbl"><i data-lucide="clock"></i>Start time</label><div class="time-wrap">' +
+        '<input type="text" class="time-in sbq-time" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" ' +
+          'placeholder="' + escapeHtml(sug.hint || "0930") + '" aria-label="Start time, 24-hour, type four digits" value="' + escapeHtml(sug.time) + '">' +
+        '<button type="button" class="btn btn-ghost btn-small" data-act="sbq-now">Now</button>' +
+        '<button type="button" class="btn btn-ghost btn-small" data-act="sbq-ago">-1m</button>' +
+      "</div></div>" +
+      '<div class="sbq-tasks"><label class="lbl"><i data-lucide="zap"></i>Tasks</label><div class="sbq-chips">' +
+        (tasks.length ? chips(tasks) : '<span class="sbq-none">No saved tasks yet.</span>') + "</div></div>" +
+      '<div class="sbq-cats" hidden><label class="lbl"><i data-lucide="layout-grid"></i><span class="sbq-cat-for"></span></label><div class="sbq-chips">' +
+        chips(orderedNames(visibleNames("categories", manageableCategories()), state.chipOrder.categories, categoryCounts())) + "</div></div>" +
+    "</div>";
+    document.body.appendChild(el);
+    sbQuickEl = el;
+    syncSheetHistory(true);
+    if (window.lucide) lucide.createIcons();
+
+    var timeEl = el.querySelector(".sbq-time");
+    var catsBox = el.querySelector(".sbq-cats");
+    attachTimeInput(timeEl);
+    function finish(category) {
+      var t = normTime(timeEl.value);
+      if (!t) { timeEl.focus(); return; }
+      var bi = -1;
+      scheduleBetaRows(state, scheduleBetaViewDate).some(function (r, i) { if (!r.time && !r.text) { bi = i; return true; } return false; });
+      if (bi < 0) return;
+      var name = picked;
+      closeQuickAdd(true); // the save re-renders, which settles the history entry
+      commitScheduleBetaRow(bi, t, name, category, true, true);
+    }
+    // saves once there's a task, a time and a category; asks for what's missing
+    function advance() {
+      if (!picked) return;
+      var cat = state.taskCatalog[picked] || "";
+      var needCat = !cat && !!catsBox.querySelector(".chip");
+      catsBox.hidden = !needCat;
+      el.querySelector(".sbq-cat-for").textContent = "Category for " + picked;
+      if (!normTime(timeEl.value)) { timeEl.focus(); return; }
+      if (needCat) { timeEl.blur(); catsBox.scrollIntoView({ block: "end" }); return; }
+      finish(cat);
+    }
+    function setTime(v) { timeEl.value = v; timeEl.blur(); if (picked && catsBox.hidden) advance(); }
+    // "-" steps back a minute and space means Now, as in the other time fields
+    timeEl.addEventListener("input", function () {
+      var v = timeEl.value;
+      var isMinus = /[-\u2212\u2013\u2014]/.test(v), isSpace = /\s/.test(v);
+      if (!isMinus && !isSpace) return;
+      timeEl.value = v.replace(/[-\u2212\u2013\u2014\s]/g, "");
+      el.querySelector(isMinus ? '[data-act="sbq-ago"]' : '[data-act="sbq-now"]').click();
+    }, true);
+    // four digits in: the keyboard goes away so the chips are free to tap
+    timeEl.addEventListener("input", function () {
+      if (timeEl.value.replace(/\D/g, "").length === 4 && normTime(timeEl.value)) setTime(normTime(timeEl.value));
+    });
+    timeEl.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Enter") return;
+      ev.preventDefault();
+      if (normTime(timeEl.value)) setTime(normTime(timeEl.value));
+    });
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".sbq-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
+      if (ev.target.closest('[data-act="sbq-now"]')) { setTime(nowHHMM()); return; }
+      var ago = ev.target.closest('[data-act="sbq-ago"]');
+      if (ago) {
+        agoN = (agoN % 5) + 1;
+        ago.textContent = "-" + agoN + "m";
+        timeEl.value = hhmmMinsAgo(agoN);
+        return;
+      }
+      var chip = ev.target.closest(".chip");
+      if (!chip) return;
+      if (chip.closest(".sbq-cats")) { finish(chip.dataset.name); return; }
+      picked = chip.dataset.name;
+      el.querySelectorAll(".sbq-tasks .chip").forEach(function (c) { c.classList.toggle("active", c === chip); });
+      advance();
+    });
+    if (!sug.time) timeEl.focus();
+  }
+  // swipe up on the floating button (a plain tap still does what it always did)
+  var sbFabSwipe = null, sbFabClickTimer = null;
+  document.addEventListener("touchstart", function (ev) {
+    var f = ev.target.closest && ev.target.closest("#sbFab");
+    sbFabSwipe = f && ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
+  }, { passive: true });
+  document.addEventListener("touchend", function (ev) {
+    var st = sbFabSwipe;
+    sbFabSwipe = null;
+    if (!st) return;
+    var dy = st.y - ev.changedTouches[0].clientY, dx = Math.abs(ev.changedTouches[0].clientX - st.x);
+    if (dy < 30 || dx > dy) return;
+    ev.preventDefault(); // no click after the swipe
+    openQuickAdd();
+  }, { passive: false });
+
   // keeps the open ⋯ menu on screen: it opens under its button, then slides
   // sideways if it would spill past either edge, and flips above the button
   // if there isn't room below (the bottom tab bar takes ~4.5rem)
@@ -3249,6 +3410,7 @@
     if (sbSkipPop) { sbSkipPop = false; return; }
     if (!sbHistPushed) return;
     sbHistPushed = false;
+    if (sbQuickEl) { closeQuickAdd(); return; }
     if (route === "schedulebeta" && document.querySelector("#scheduleBetaList .sb-sheet")) {
       scheduleBetaExpandedIdx = -1; scheduleBetaInsertAfter = -1; scheduleBetaDraft = null;
       render();
@@ -3365,7 +3527,7 @@
       (hasLater ? '<div class="schedule-rows sb-later" style="margin-top:1rem;">' + pick(function (r) { return !r.time && r.text; }) + "</div>" : "");
 
     positionRowMenu();
-    syncSheetHistory(!!box.querySelector(".sb-sheet"));
+    syncSheetHistory(!!box.querySelector(".sb-sheet") || !!sbQuickEl);
     var gapTime = box.querySelector(".sbg-time");
     if (gapTime) attachTimeInput(gapTime);
 
@@ -5074,31 +5236,7 @@
       var nt = taskEl3.value.trim(), nc = catEl3.value.trim();
       if (nc && editBox3.dataset.newCat && editBox3.dataset.newCat === nc) addCategoryOnly(nc);
       if (nc && nt && editBox3.dataset.newTask && editBox3.dataset.newTask === nt) addTaskCatalog(nt, nc);
-      // "Task added · Undo" only for a brand-new task, not for a Later task getting its time
-      var before3 = scheduleBetaRows(state, scheduleBetaViewDate)[idx3] || {};
-      var wasBlank = !!editBox3.closest(".sb-sheet") && !before3.text && !before3.time;
-      var topBefore = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
-      // giving a task a start time that's already taken: it goes in first and
-      // pushes that task (and what follows) down by its duration
-      var rows3 = scheduleBetaRows(state, scheduleBetaViewDate), taken = -1;
-      if (t3 && wasUntimed) rows3.some(function (r, i) { if (i !== idx3 && r.time === t3) { taken = i; return true; } return false; });
-      if (taken >= 0) {
-        var dropLater = before3.text ? idx3 : null;
-        var dd3 = state.taskDefaultDur[taskKey(nc, nt)];
-        if (dd3) insertScheduleBetaTask(taken - 1, t3, dd3, nt, nc, dropLater);
-        else {
-          // no known duration: ask for it in the insert sheet, already filled in
-          scheduleBetaInsertDraft = { time: t3, text: nt, category: nc, drop: dropLater };
-          scheduleBetaInsertEat = false;
-          scheduleBetaInsertAfter = taken > 0 ? taken - 1 : -2; // -2 = before the first task
-          render();
-          return;
-        }
-      } else saveScheduleBetaRow(idx3, t3, taskEl3.value, catEl3.value);
-      var topAfter = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
-      if (wasBlank && topAfter && topAfter !== topBefore) {
-        showTaskAddedToast({ time: t3, text: taskEl3.value, category: catEl3.value }, scheduleBetaViewDate, topAfter);
-      }
+      commitScheduleBetaRow(idx3, t3, taskEl3.value, catEl3.value, wasUntimed, !!editBox3.closest(".sb-sheet"));
       return;
     }
 
@@ -5113,10 +5251,18 @@
     }
     var fab = ev.target.closest("#sbFab");
     if (fab) {
-      scheduleBetaInsertAfter = -1;
-      scheduleBetaExpandedIdx = +fab.dataset.idx;
-      scheduleBetaAgoN = 0;
-      render();
+      var openForm = function () {
+        scheduleBetaInsertAfter = -1;
+        scheduleBetaExpandedIdx = +fab.dataset.idx;
+        scheduleBetaAgoN = 0;
+        render();
+      };
+      clearTimeout(sbFabClickTimer);
+      // with a mouse, wait a beat in case this is a double-click (Quick add)
+      if (ev.detail && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+        if (ev.detail > 1) openQuickAdd();
+        else sbFabClickTimer = setTimeout(function () { if (fab.isConnected) openForm(); }, 250);
+      } else openForm();
       return;
     }
     // tapping the row itself (not one of the icons/actions above) opens it
