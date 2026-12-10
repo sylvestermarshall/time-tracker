@@ -761,6 +761,9 @@
   .modal p.note { font-size: 0.85rem; color: var(--ink-soft); margin: 0 0 1rem; line-height: 1.5; }
   .modal textarea { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; min-height: 7rem; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1.1rem; flex-wrap: wrap; }
+  .ask-modal { padding-top: 18vh; }
+  .ask-modal .modal { max-width: 420px; }
+  .ask-modal h2 { margin-bottom: 0.9rem; }
   .status-line { font-size: 0.83rem; margin-top: 0.5rem; min-height: 1.1em; font-weight: 600; }
 
   [hidden] { display: none !important; }
@@ -5825,15 +5828,13 @@
     var editBtn = ev.target.closest('[data-act="edit-task"]');
     if (editBtn) {
       var oldTask = editBtn.closest(".goal-row").dataset.task;
-      var newTask = prompt("Edit task", oldTask);
-      if (newTask != null) renameTaskCatalog(oldTask, newTask);
+      askText("Edit task", "Task name", oldTask, function (newTask) { renameTaskCatalog(oldTask, newTask); });
       return;
     }
     var renameCatBtn = ev.target.closest('[data-act="rename-cat"]');
     if (renameCatBtn) {
       var oldName = renameCatBtn.closest(".goal-section").dataset.cat;
-      var newName = prompt("Rename category", oldName);
-      if (newName != null) renameCategory(oldName, newName);
+      askText("Rename category", "Category name", oldName, function (newName) { renameCategory(oldName, newName); });
       return;
     }
     var deleteCatBtn = ev.target.closest('[data-act="delete-cat"]');
@@ -5856,6 +5857,36 @@
     if (viewDate !== todayKey()) return;
     if (route === "overview") { renderOverview(); return; }
   }, 30000);
+
+  // ---------- in-app "type a new name" pop-up ----------
+  function askText(title, label, value, onSave) {
+    var el = document.createElement("div");
+    el.className = "modal-backdrop open ask-modal";
+    el.innerHTML = '<form class="modal" role="dialog" aria-modal="true" aria-label="' + escapeHtml(title) + '">' +
+      "<h2>" + escapeHtml(title) + "</h2>" +
+      '<div class="field"><label class="lbl">' + escapeHtml(label) + "</label>" +
+        '<input type="text" autocomplete="off" enterkeyhint="done" value="' + escapeHtml(value) + '"></div>' +
+      '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="ask-cancel">Cancel</button>' +
+        '<button type="submit" class="btn btn-primary">Save</button></div>' +
+    "</form>";
+    var close = function () { el.remove(); window.removeEventListener("hashchange", close); };
+    var input = el.querySelector("input");
+    el.addEventListener("click", function (ev) {
+      if (ev.target === el || ev.target.closest('[data-act="ask-cancel"]')) close();
+    });
+    el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") close(); });
+    el.querySelector("form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var v = input.value.trim();
+      if (!v) { input.focus(); return; }
+      close();
+      onSave(v);
+    });
+    window.addEventListener("hashchange", close); // phone Back leaves the page
+    document.body.appendChild(el);
+    input.focus();
+    input.select();
+  }
 
   // ---------- sync modal ----------
   var syncModal = document.getElementById("syncModal");
