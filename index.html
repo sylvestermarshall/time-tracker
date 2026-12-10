@@ -5,68 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Time Tracker</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1f6f6b">
+<meta name="theme-color" content="#1e1f22">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Time Tracker">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Catamaran:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+  /* Discord-style dark theme (temporary look, dark only) */
   :root {
-    --bg: #e6edf3;
-    --surface: #f3f8fb;
-    --surface-raised: #fcfeff;
-    --ink: #1b2e3d;
-    --ink-soft: #4d6577;
-    --ink-faint: #8098a8;
-    --line: #c2d3de;
-    --line-soft: #d6e2ea;
-    --accent: #1f6f6b;
-    --accent-ink: #fcfeff;
-    --accent-soft: #dceae7;
-    --accent-soft-line: #b9d6d2;
-    --danger: #9b3b2c;
-    --danger-soft: #f1e2de;
-    --good: #1f7a3d;
-    --good-soft: #dcecE1;
-    --shadow: 0 1px 2px rgba(20, 35, 48, 0.07), 0 4px 14px rgba(20, 35, 48, 0.06);
-    --shadow-soft: 0 1px 3px rgba(20, 35, 48, 0.06), 0 8px 20px rgba(20, 35, 48, 0.08);
-    --radius-card: 18px;
-    --radius-pill: 999px;
-    --radius-control: 12px;
-    /* compare-page chart series — a validated categorical pair (dataviz skill,
-       validate_palette.js: all checks pass in both light and dark), kept
-       separate from category colors since these identify a date, not a category */
-    --compare-a: #2a78d6;
-    --compare-b: #eb6834;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0f1a24; --surface: #16232f; --surface-raised: #1c2c3a;
-      --ink: #e2edf4; --ink-soft: #a9bfcf; --ink-faint: #708494;
-      --line: #2b3f4d; --line-soft: #223543;
-      --accent: #4fbbb3; --accent-ink: #0c1b1a; --accent-soft: #1f3a37; --accent-soft-line: #2f5551;
-      --danger: #e28468; --danger-soft: #392722;
-      --good: #5abd77; --good-soft: #1c3626;
-      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.3);
-      --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.35), 0 10px 24px rgba(0, 0, 0, 0.35);
-      --compare-a: #3987e5;
-      --compare-b: #d95926;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #0f1a24; --surface: #16232f; --surface-raised: #1c2c3a;
-    --ink: #e2edf4; --ink-soft: #a9bfcf; --ink-faint: #708494;
-    --line: #2b3f4d; --line-soft: #223543;
-    --accent: #4fbbb3; --accent-ink: #0c1b1a; --accent-soft: #1f3a37; --accent-soft-line: #2f5551;
-    --danger: #e28468; --danger-soft: #392722;
-    --good: #5abd77; --good-soft: #1c3626;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.3);
-    --shadow-soft: 0 1px 3px rgba(0, 0, 0, 0.35), 0 10px 24px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+    --bg: #313338; --surface: #2b2d31; --surface-raised: #383a40; --field: #1e1f22;
+    --ink: #dbdee1; --ink-soft: #b5bac1; --ink-faint: #949ba4;
+    --line: #3f4147; --line-soft: #232428;
+    --accent: #5865f2; --accent-ink: #ffffff; --accent-soft: #3a3d5c; --accent-soft-line: #4f57a8;
+    --danger: #fa777c; --danger-soft: #45282d;
+    --good: #2dc770; --good-soft: #243d30;
+    --shadow: 0 8px 16px rgba(0, 0, 0, 0.24);
+    --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --radius-card: 8px;
+    --radius-pill: 8px;
+    --radius-control: 8px;
+    /* compare-page chart series (identify a date, not a category) */
     --compare-a: #3987e5;
     --compare-b: #d95926;
   }
@@ -75,7 +39,7 @@
   body {
     background: var(--bg);
     color: var(--ink);
-    font-family: "Catamaran", system-ui, -apple-system, sans-serif;
+    font-family: "gg sans", "Noto Sans", system-ui, -apple-system, sans-serif;
     margin: 0;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
@@ -667,19 +631,19 @@
   [data-act$="-ago"] { min-width: 4.2rem; justify-content: center; text-align: center; font-variant-numeric: tabular-nums; }
   /* Now / -Nm: rounded squares (not pills), thicker border, bold label */
   [data-act$="-now"], [data-act$="-ago"] {
-    border-radius: 14px; border: 2px solid #bccdd9; min-height: 3rem; padding: 0.5rem 1rem;
-    font-weight: 700; font-size: 1.05rem; color: #4d6677; background: transparent;
+    border-radius: 14px; border: 2px solid #4e5058; min-height: 3rem; padding: 0.5rem 1rem;
+    font-weight: 700; font-size: 1.05rem; color: var(--ink); background: transparent;
   }
   [data-act$="-now"] { min-width: 4.4rem; justify-content: center; }
   .sb-toast {
     position: fixed; top: calc(0.8rem + env(safe-area-inset-top)); right: 0.8rem; z-index: 60;
     display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 10px;
-    background: #202c36; color: #fff; font-weight: 500; box-shadow: 0 8px 24px rgba(20, 35, 48, 0.35);
+    background: #111214; color: #fff; font-weight: 500; box-shadow: 0 8px 24px rgba(20, 35, 48, 0.35);
     transform: translateX(calc(100% + 1.5rem)); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .sb-toast.show { transform: none; }
   .sb-toast-dot { opacity: 0.5; }
-  .sb-toast-undo { border: 0; background: none; color: #7fd6cf; font: inherit; font-weight: 700; cursor: pointer; padding: 0.2rem 0.3rem; }
+  .sb-toast-undo { border: 0; background: none; color: #00a8fc; font: inherit; font-weight: 700; cursor: pointer; padding: 0.2rem 0.3rem; }
   @media (max-width: 600px) { .sb-toast { left: 0.8rem; justify-content: space-between; } }
   .dur-opts { display: flex; flex-wrap: nowrap; gap: 0.35rem; }
   .dur-opt {
@@ -765,6 +729,20 @@
   .status-line { font-size: 0.83rem; margin-top: 0.5rem; min-height: 1.1em; font-weight: 600; }
 
   [hidden] { display: none !important; }
+
+  /* ---------- Discord overrides ---------- */
+  input[type="text"], input[type="time"], input[type="date"], input[type="password"], textarea,
+  .sb-sheet input[type="text"] {
+    background: var(--field); color: var(--ink); border: 1px solid var(--field); -webkit-text-fill-color: var(--ink);
+  }
+  input::placeholder, textarea::placeholder, .sb-sheet input[type="text"]::placeholder {
+    color: #80848e; -webkit-text-fill-color: #80848e;
+  }
+  .sync-pill.ok { color: #c9cdfb; }
+  label.lbl svg { color: var(--ink-faint); }
+  .sb-sheet { background: var(--bg); }
+  .tabbar { background: var(--line-soft); }
+  .tab-btn.active { color: #f2f3f5; }
 </style>
 </head>
 <body>
@@ -1089,7 +1067,7 @@
     return null;
   }
 
-  var CAT_COLORS = ["#1f6f6b", "#c98a2b", "#6a5acd", "#b5546a", "#3f7fbf", "#4f9d5d", "#9b6b3b", "#7d7d90"];
+  var CAT_COLORS = ["#5865f2", "#f0b232", "#9b59b6", "#eb459e", "#3498db", "#23a55a", "#e67e22", "#949ba4"];
   function catColor(name) {
     var list = state.categories.length ? state.categories : [];
     var i = list.indexOf(name);
@@ -5564,7 +5542,7 @@ if ("serviceWorker" in navigator) {
         var b = document.createElement("button");
         b.id = "updBanner"; b.type = "button";
         b.textContent = "Update available \u2014 tap to reload";
-        b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:1rem;z-index:9999;background:#1f6f6b;color:#fff;border:0;border-radius:999px;padding:0.7rem 1.1rem;font:600 0.9rem inherit;box-shadow:0 4px 14px rgba(0,0,0,.25);";
+        b.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:1rem;z-index:9999;background:#5865f2;color:#fff;border:0;border-radius:999px;padding:0.7rem 1.1rem;font:600 0.9rem inherit;box-shadow:0 4px 14px rgba(0,0,0,.25);";
         b.addEventListener("click", function () { location.reload(); });
         document.body.appendChild(b);
       }
