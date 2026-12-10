@@ -2749,9 +2749,12 @@
       var addNow = function () { card.querySelector('[data-act="rt-add"]').click(); };
       wireTaskAc(task, card.querySelector(".rt-new-task-ac"), function (name, c) {
         task.value = name;
-        if (c) cat.value = c;
+        cat.value = c || "";
+        mins.value = "";
         fill();
-        (mins.value ? mins : c ? mins : cat).focus();
+        // category and duration both known: nothing left to type, so add it
+        if (cat.value && mins.value) { addNow(); return; }
+        (cat.value ? mins : cat).focus();
       }, function () { fill(); (cat.value ? mins : cat).focus(); }, true);
       wireCategoryAc(cat, card.querySelector(".rt-new-cat-ac"), function (name) { cat.value = name; fill(); mins.focus(); }, null, true);
       task.addEventListener("change", fill);
