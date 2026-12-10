@@ -685,12 +685,13 @@
       animation: sbFade 0.15s ease;
     }
   }
-  /* quick add: a bottom card only as tall as it needs, above the keyboard */
+  /* quick add: full screen on phones like standard add, chips down by the thumb */
   .sb-fab { touch-action: none; user-select: none; -webkit-user-select: none; }
   .sbq-wrap { bottom: var(--kb, 0px); }
-  .sb-sheet.sbq { height: auto; max-height: 100%; border-radius: 14px 14px 0 0; }
-  @media (hover: hover) and (pointer: fine) { .sb-sheet.sbq { border-radius: 14px; } }
-  .sbq-tasks, .sbq-cats { margin-top: 0.9rem; }
+  .sb-sheet.sbq { display: flex; flex-direction: column; }
+  .sbq > * { flex-shrink: 0; }
+  .sbq-tasks { margin-top: auto; padding-top: 0.9rem; }
+  .sbq-cats { margin-top: 0.9rem; }
   .sbq-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   .sbq-chips .chip { padding: 0.55rem 0.85rem; font-size: 0.95rem; }
   .sbq-chips .chip.active { border-color: var(--accent); background: var(--accent); color: #fff; }
