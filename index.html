@@ -369,7 +369,19 @@
   .schedulebeta-summary.is-done .schedulebeta-summary-text, .schedulebeta-summary.is-done .schedulebeta-summary-time { color: var(--ink-faint); }
   .schedule-icon-btn.sb-more-btn { border: 0; background: transparent; width: 2.2rem; height: 2.2rem; }
   .sb-more-btn svg { width: 1.2rem; height: 1.2rem; }
-  .sb-gap-btn { margin-top: 0.7rem; }
+  .sb-toolbar { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 0.5rem; }
+  .sb-tool {
+    grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 0.45rem;
+    padding: 0.55rem 0.25rem; border: 0; border-radius: 8px; background: transparent;
+    color: var(--ink-soft); font: inherit; font-size: 0.78rem; cursor: pointer;
+  }
+  .sb-tool svg { width: 1.2rem; height: 1.2rem; }
+  .sb-tool-gap { grid-column: 1; }
+  .sb-tool-routine { grid-column: 2; }
+  .sb-tool-undo { grid-column: 3; }
+  .sb-tool:active:not(:disabled) { background: var(--accent-soft); color: var(--ink); }
+  @media (hover: hover) { .sb-tool:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); } }
+  .sb-tool:disabled { opacity: 0.4; cursor: default; }
   .sb-gap-form { margin-top: 0.7rem; }
   .sb-gap-now { align-self: center; color: var(--ink-soft); font-size: 0.9rem; white-space: nowrap; }
   .sb-more-wrap { position: relative; }
@@ -403,7 +415,6 @@
   .schedulebeta-summary-text { flex: 1 1 8rem; min-width: 6rem; color: var(--ink); }
   .schedulebeta-summary.empty .schedulebeta-summary-text { color: var(--ink-faint); font-style: italic; }
   .schedulebeta-edit { margin-bottom: 0; }
-  .sb-extras-label { margin: 1.6rem 0 0.7rem; padding-top: 0.9rem; border-top: 1px solid var(--line-soft); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
   .schedule-row-wrap.dragging { opacity: 0.75; transform: scale(1.015); filter: drop-shadow(0 6px 14px rgba(0,0,0,0.22)); position: relative; z-index: 5; }
   /* rows are dragged by the card itself (hold on touch, drag on mouse) — no text
      selection or iOS callout while pressing */
@@ -2672,15 +2683,15 @@
       ]) +
       sec("repeat", "Routines", [
         "A routine is a saved set of tasks in a fixed order with durations, such as Weekday, Weekend or Evening. Build them in <b>Menu → Routines</b>.",
-        "<b>Start routine</b> (empty day) or <b>Add routine</b>: pick one, type the start time, and all its tasks are added, timed one after another.",
+        "<b>Start routine</b> (empty day) or <b>Routine</b> (under the tasks): pick one, type the start time, and all its tasks are added, timed one after another.",
         "If it runs into unfinished tasks, they are pushed later. Editing the day afterwards doesn't change the saved routine."
       ]) +
       sec("history", "Not recorded", [
-        "For time you forgot to track. <b>Not recorded…</b> (today only) adds a task called “Not recorded” from the time you choose up to right now.",
+        "For time you forgot to track. <b>Not recorded</b> (under the tasks, today only) adds a task called “Not recorded” from the time you choose up to right now.",
         "The start is pre-filled and editable. Tick it done if you want it counted."
       ]) +
       sec("undo-2", "Undo", [
-        "<b>Undo</b> on Home reverses your last change, up to 5 steps: adding, editing, deleting, reordering, ticking done, or adding a whole routine.",
+        "<b>Undo</b> (under the tasks on Home) reverses your last change, up to 5 steps: adding, editing, deleting, reordering, ticking done, or adding a whole routine.",
         "The history is cleared when the app is reloaded."
       ]) +
       sec("bar-chart-2", "Overview", [
@@ -3529,9 +3540,7 @@
   }
   function scheduleBetaGapHtml(rows) {
     if (scheduleBetaViewDate !== todayKey()) return "";
-    if (!scheduleBetaGapOpen) {
-      return '<button type="button" class="btn btn-ghost btn-small sb-gap-btn" id="sbGapBtn"><i data-lucide="history"></i>Not recorded…</button>';
-    }
+    if (!scheduleBetaGapOpen) return "";
     return '<div class="panel sb-gap-form">' +
       '<p class="schedule-insert-hint">Adds a “Not recorded” task from this time up to right now. Change the start if you know when your last task really ended.</p>' +
       '<div class="field"><label class="lbl"><i data-lucide="clock"></i>Not recorded from</label>' +
@@ -3952,14 +3961,19 @@
       '<div class="schedule-rows sb-blank">' +
         (function () { var seen = false; return pick(function (r) { if (r.time || r.text || seen) return false; seen = true; return true; }).replace(/class="schedulebeta-summary empty"/, 'class="schedulebeta-summary empty" hidden'); })() +
       "</div>" +
+      // quick actions, right under the last task: fixed columns, so a button
+      // that doesn't apply leaves its place empty instead of moving the others
+      '<div class="sb-toolbar">' +
+        (dayK === todayKey() ? '<button type="button" class="sb-tool sb-tool-gap" id="sbGapBtn"><i data-lucide="history"></i>Not recorded</button>' : "") +
+        // an empty day already offers the big routine card above
+        (dayEmpty ? "" : '<button type="button" class="sb-tool sb-tool-routine" id="sbRoutineBtn"><i data-lucide="refresh-cw"></i>Routine</button>') +
+        '<button type="button" class="sb-tool sb-tool-undo" id="sbUndoBtn"' +
+          (scheduleBetaUndoStack.length ? "" : " disabled") + ' title="Undo the last change (up to ' + SB_UNDO_MAX + ' steps)">' +
+          '<i data-lucide="undo-2"></i>Undo</button>' +
+      "</div>" +
+      scheduleBetaGapHtml(rows) +
       (blankIdx >= 0 && scheduleBetaExpandedIdx !== blankIdx ?
-        '<button type="button" class="sb-fab" id="sbFab" data-idx="' + blankIdx + '"><i data-lucide="plus"></i>Add task</button>' : "") +
-      (!dayEmpty && hasRoutines ? '<div><button type="button" class="btn btn-ghost btn-small" id="sbRoutineBtn"><i data-lucide="repeat"></i>Add routine</button></div>' : "") +
-      '<div class="sb-extras-label">More</div>' +
-      '<div style="margin:0 0 0.8rem;"><button type="button" class="btn btn-ghost btn-small" id="sbUndoBtn"' +
-        (scheduleBetaUndoStack.length ? "" : " disabled") + ' title="Undo the last change (up to ' + SB_UNDO_MAX + ' steps)">' +
-        '<i data-lucide="undo-2"></i>Undo' + (scheduleBetaUndoStack.length ? " (" + scheduleBetaUndoStack.length + ")" : "") + "</button></div>" +
-      scheduleBetaGapHtml(rows);
+        '<button type="button" class="sb-fab" id="sbFab" data-idx="' + blankIdx + '"><i data-lucide="plus"></i>Add task</button>' : "");
 
     positionRowMenu();
     syncSheetHistory(!!box.querySelector(".sb-sheet") || !!sbQuickEl);
