@@ -2638,44 +2638,87 @@
         "</ul></div>";
     }
     document.getElementById("helpBody").innerHTML =
-      '<p class="goals-intro">Time Tracker helps you plan your day, log what you actually did, and see where your time goes. Everything syncs between your devices.</p>' +
+      '<button type="button" class="btn btn-primary btn-small" id="helpCopyBtn" style="margin-bottom:0.9rem;"><i data-lucide="copy"></i><span>Copy manual</span></button>' +
+      '<p class="goals-intro">Time Tracker helps you plan your day, log what you actually did, and see where your time goes. It is a web app that works on phone and desktop and syncs between devices.</p>' +
+      sec("shapes", "The basics", [
+        "A <b>task</b> is something you do (Bath, Email). A <b>category</b> groups tasks (Getting ready, Work). A task saved under a category brings that category along when you pick it.",
+        "A task can have a <b>default duration</b> (Menu → Tasks).",
+        "A day is a list of tasks with <b>start times</b>. A task lasts until the next one starts.",
+        "Planning a task doesn't count it. Ticking it <b>done</b> logs it, and only logged time appears in Overview and reports."
+      ]) +
+      sec("plus", "Adding a task: standard add", [
+        "Tap (or click) <b>Add task</b>. A full-screen sheet on phones, or a pop-up on desktop, has Start time, Task and Category.",
+        "Type four digits for the time (0930), or use <b>Now</b> / <b>-1m</b> (steps back a minute at a time, up to 5).",
+        "Type the task and pick from the suggestions. Picking a saved task with a category (or choosing a category) saves straight away.",
+        "If the last task has a default duration, the start time is filled in for you. If it doesn't, the empty box shows when the last task started.",
+        "Leave the start time empty (<b>×</b> clears it) to add the task to <b>Later</b>."
+      ]) +
+      sec("zap", "Adding a task: quick add (chips)", [
+        "<b>Swipe up</b> on Add task (on a computer, <b>double-click</b> it).",
+        "Enter the time, then tap a <b>task chip</b>. If the task has a category it saves at once; otherwise tap a <b>category chip</b>, which is remembered for that task.",
+        "With no time entered, the task goes to <b>Later</b>.",
+        "Chips are only the ones you make: <b>+ Add</b> creates one. Press and hold a chip to delete it (<b>×</b>) or drag it into order."
+      ]) +
       sec("house", "Home — your daily planner", [
-        "Lay out the day as rows: a <b>time</b>, a <b>task</b> and a <b>category</b>. Tap any row to fill it in.",
-        "Each row starts right when the one before it ends. Change a time and the rows below shift with it.",
-        "<b>Plan → Actual</b> shows the gap you planned versus how it has turned out. Red means running late, green means ahead.",
-        "Tap the <b>circle</b> on the left of a task when it's done. That also logs it for real, with the time it actually took. The 3 latest completed tasks stay in view; older ones tuck away, and <b>Show earlier tasks</b> at the top brings them back.",
-        "<b>Routines</b>: build them under Menu → Routines. On Home, <b>Start routine</b> (or <b>Add routine</b>) puts all its tasks in from the time you type.",
-        "<b>Quick add</b>: swipe up on <b>Add task</b> (on a computer, double-click it), type the time, then tap a task. <b>+ Add</b> makes a new chip; press and hold a chip to delete it (<b>×</b>) or drag it into order.",
-        "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
-        "<b>Later</b> list: add a task and leave the start time empty. It waits under your timed tasks; tap it and give it a time to slot it in.",
-        "<b>Not recorded…</b> (today only) fills the time since your last task, up to right now, as a “Not recorded” task (start time pre-filled, editable). Tick it done when you want it counted.",
-        "<b>Sleep</b> — give a task the category “Sleep” and it carries past midnight: the whole night counts on the day you wake up (shown as one card at the top of that day), never split across two days. Start your first task of the morning to end it.",
-        "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
-        "<b>Undo</b> reverts your last 5 changes."
+        "<b>Done</b>: tap the circle on a task. This logs it with the time it actually took; tap again to undo the log. The 3 latest completed tasks stay in view, and <b>Show earlier tasks</b> brings back older ones.",
+        "<b>Edit</b>: tap a task to open it in the same sheet as standard add. Changing its start time shifts the later tasks by the same amount.",
+        "<b>Plan → Actual</b>: a duration shown as <i>old → new</i> means the real gap differs from the plan. Double-tap it to reset the plan.",
+        "<b>Reorder</b>: drag a task card (on a phone, press and hold first). Times are re-chained.",
+        "<b>⋯ menu</b>: <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one, without pushing anything) and <b>Delete</b>.",
+        "<b>Insert task</b> asks for a duration: 5m, 10m, 15m, <b>Till now</b> (from the start time to the current time) or your own minutes.",
+        "<b>Later</b>: tasks with no time, listed under the timed ones. Tap one and give it a time to move it into place.",
+        "<b>Sleep</b>: a task in the category “Sleep” carries past midnight, and the whole night counts on the day you wake up.",
+        "Use the arrows or the date picker for other days. Each day has its own list."
+      ]) +
+      sec("repeat", "Routines", [
+        "A routine is a saved set of tasks in a fixed order with durations, such as Weekday, Weekend or Evening. Build them in <b>Menu → Routines</b>.",
+        "<b>Start routine</b> (empty day) or <b>Add routine</b>: pick one, type the start time, and all its tasks are added, timed one after another.",
+        "If it runs into unfinished tasks, they are pushed later. Editing the day afterwards doesn't change the saved routine."
+      ]) +
+      sec("history", "Not recorded", [
+        "For time you forgot to track. <b>Not recorded…</b> (today only) adds a task called “Not recorded” from the time you choose up to right now.",
+        "The start is pre-filled and editable. Tick it done if you want it counted."
+      ]) +
+      sec("undo-2", "Undo", [
+        "<b>Undo</b> on Home reverses your last change, up to 5 steps: adding, editing, deleting, reordering, ticking done, or adding a whole routine.",
+        "The history is cleared when the app is reloaded."
       ]) +
       sec("bar-chart-2", "Overview", [
-        "A breakdown of any day: how much time each category took, with your goals alongside.",
-        "Tick <b>Show scheduled duration</b> to see the whole plan instead of what's been logged.",
-        "<b>Today so far</b> cards compare today against your last logged day and recent average for Work, Upskilling, Venture and Career.",
+        "How much time each category took on a day, with your goals alongside.",
+        "<b>Show scheduled duration</b> shows the whole plan instead of only what's logged.",
+        "<b>Today so far</b> cards compare today with your last logged day and recent average for Work, Upskilling, Venture and Career.",
         "<b>Copy report</b> and <b>Download CSV</b> export the day."
       ]) +
       sec("brain", "ABC", [
         "A thought record for tough tasks: <b>A</b> the task, <b>B</b> your thoughts about it, <b>C</b> what happened as a result."
       ]) +
       sec("menu", "Menu", [
-        "<b>Categories</b> — define the tasks under each category. This powers the suggestions when you type a task.",
-        "<b>Compare</b> — pick two dates and up to 3 categories to compare hour by hour.",
-        "<b>Goals</b> — a daily target time for each category.",
-        "<b>Tasks</b> — a default duration for a task (it fills in automatically) and an optional daily budget.",
+        "<b>Routines</b> — build and edit routines.",
+        "<b>Categories</b> — define the tasks under each category. This powers the suggestions.",
+        "<b>Compare</b> — compare two dates across up to 3 categories, hour by hour.",
+        "<b>Goals</b> — a daily time goal for each category.",
+        "<b>Tasks</b> — default duration and optional daily budget for each task.",
         "<b>Category trend</b> — one category's daily total over a date range.",
         "<b>Data</b> — sync status and backup / restore.",
-        "<b>Install app</b> — add Time Tracker to your phone's home screen."
+        "<b>Install app</b> — add Time Tracker to your home screen."
       ]) +
       sec("refresh-cw", "Data, sync and offline", [
-        "<b>Menu → Data</b> shows sync status. Tap it to paste your GitHub token (once per device). Your data is stored in a private Gist on your own GitHub account. If sync ever breaks, a red warning appears at the top of every page.",
-        "<b>Menu → Data → Backup / restore</b> lets you save your data as a file or restore it.",
-        "The installed app works offline and syncs again when you're back online. If an <b>Update available</b> button appears, tap it to load the latest version."
+        "Data is stored in your browser and synced through a private Gist on your own GitHub account (<b>Menu → Data</b>, paste your token once per device). A red warning appears if sync breaks.",
+        "<b>Menu → Data → Backup / restore</b> saves your data to a file or restores it.",
+        "The installed app works offline and syncs when you're back online. If <b>Update available</b> appears, tap it."
       ]);
+    document.getElementById("helpCopyBtn").addEventListener("click", function () {
+      var btn = this;
+      var lines = ["Time Tracker — user manual"];
+      Array.prototype.forEach.call(document.getElementById("helpBody").children, function (el) {
+        if (el.tagName === "P") { lines.push("", el.textContent); return; }
+        if (!el.classList.contains("goal-section")) return;
+        lines.push("", "## " + el.querySelector(".goal-section-label").textContent.trim());
+        Array.prototype.forEach.call(el.querySelectorAll("li"), function (li) { lines.push("- " + li.textContent); });
+      });
+      // the button holds an icon too, so swap only its label span
+      copyText(lines.join("\n"), btn.querySelector("span"));
+    });
   }
 
   // ---------- routines ----------
