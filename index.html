@@ -257,6 +257,18 @@
 
   /* ---------- menu page ---------- */
   .menu-row { cursor: pointer; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; cursor: pointer; }
+  .set-text small { display: block; margin-top: 0.15rem; color: var(--ink-faint); }
+  .switch {
+    appearance: none; -webkit-appearance: none; flex: 0 0 auto; position: relative; width: 2.8rem; height: 1.6rem; margin: 0;
+    border-radius: 999px; background: #80848e; cursor: pointer; transition: background 0.15s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 0.2rem; left: 0.2rem; width: 1.2rem; height: 1.2rem; border-radius: 50%;
+    background: #fff; transition: transform 0.15s;
+  }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(1.2rem); }
   .menu-row svg { width: 1.15rem; height: 1.15rem; flex-shrink: 0; }
   .menu-row svg:first-of-type { color: var(--accent); }
   .menu-row-label { flex: 1; font-weight: 700; }
@@ -886,6 +898,14 @@
       <div class="goal-section-sub">Save a copy of all your data as text or a file, or restore from one.</div>
       <button type="button" class="btn btn-ghost btn-small" id="backupBtn" style="margin-top:0.5rem;"><i data-lucide="upload-cloud"></i>Backup / restore</button>
     </div>
+  </div>
+
+  <!-- SETTINGS: preferences kept on this device -->
+  <div id="settingsPage" hidden>
+    <label class="goal-row set-row">
+      <span class="set-text">Task done sound<small>The chime when you tick a task. Applies to this device.</small></span>
+      <input type="checkbox" class="switch" id="setSound">
+    </label>
   </div>
 
   <!-- HELP: user manual -->
@@ -2305,6 +2325,8 @@
       route = "routines";
     } else if (h === "data") {
       route = "data";
+    } else if (h === "settings") {
+      route = "settings";
     } else if (h === "help") {
       route = "help";
     } else if (h === "trend") {
@@ -2342,11 +2364,12 @@
     var isHelp = route === "help";
     var isRoutines = route === "routines";
     var isData = route === "data";
+    var isSettings = route === "settings";
     var isTrend = route === "trend";
     var isAbc = route === "abc";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings;
     document.getElementById("backHome").hidden = isScheduleBeta;
     document.getElementById("daynav").hidden = !dated;
     document.getElementById("goalsPage").hidden = !isGoals;
@@ -2356,6 +2379,7 @@
     document.getElementById("helpPage").hidden = !isHelp;
     document.getElementById("routinesPage").hidden = !isRoutines;
     document.getElementById("dataPage").hidden = !isData;
+    document.getElementById("settingsPage").hidden = !isSettings;
     updateSyncPillVisibility();
     document.getElementById("trendPage").hidden = !isTrend;
     document.getElementById("abcPage").hidden = !isAbc;
@@ -2372,6 +2396,7 @@
   function goToMenu() { location.hash = "#menu"; }
   function goToData() { location.hash = "#data"; }
   function goToHelp() { location.hash = "#help"; }
+  function goToSettings() { location.hash = "#settings"; }
   function goToRoutines() { location.hash = "#routines"; }
   function goToTrend() { location.hash = "#trend"; }
   function goToAbc() { location.hash = "#abc"; }
@@ -2400,6 +2425,11 @@
     if (route === "menu") { renderMenu(); return; }
     if (route === "routines") { renderRoutines(); return; }
     if (route === "help") { renderHelpPage(); return; }
+    if (route === "settings") {
+      document.getElementById("pageTitle").textContent = "Settings";
+      document.getElementById("setSound").checked = soundOn();
+      return;
+    }
     if (route === "data") { document.getElementById("pageTitle").textContent = "Data"; return; }
     if (route === "trend") { renderTrend(); return; }
     if (route === "abc") { renderAbcPage(); return; }
@@ -2642,6 +2672,7 @@
     { act: "menu-tasks", icon: "list-checks", label: "Tasks", go: goToTasks },
     { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
     { act: "menu-data", icon: "database", label: "Data", go: goToData },
+    { act: "menu-settings", icon: "settings", label: "Settings", go: goToSettings },
     { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp },
     { act: "menu-install", icon: "download", label: "Install app", go: installApp }
   ];
@@ -2745,6 +2776,7 @@
       ]) +
       sec("menu", "Menu", [
         "<b>Routines</b> — build and edit routines.",
+        "<b>Settings</b> — turn the task-done sound on or off, separately on each device.",
         "<b>Categories</b> — define the tasks under each category. This powers the suggestions.",
         "<b>Compare</b> — compare two dates across up to 3 categories, hour by hour.",
         "<b>Goals</b> — a daily time goal for each category.",
@@ -4458,7 +4490,16 @@
   // time — synthesized rather than an audio file, to keep this a single
   // self-contained HTML file with no assets to fetch or ship
   var scheduleAudioCtx = null;
+  // a per-device preference (a phone can be silent while the computer isn't),
+  // so it stays out of the synced state
+  var SOUND_KEY = "time-tracker-sound";
+  function soundOn() { try { return localStorage.getItem(SOUND_KEY) !== "off"; } catch (e) { return true; } }
+  document.getElementById("setSound").addEventListener("change", function () {
+    try { localStorage.setItem(SOUND_KEY, this.checked ? "on" : "off"); } catch (e) {}
+    if (this.checked) playDoneChime();
+  });
   function playDoneChime() {
+    if (!soundOn()) return;
     try {
       if (!scheduleAudioCtx) scheduleAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (scheduleAudioCtx.state === "suspended") scheduleAudioCtx.resume();
