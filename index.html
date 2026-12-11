@@ -427,6 +427,17 @@
   .schedulebeta-summary-text { flex: 1 1 8rem; min-width: 6rem; color: var(--ink); }
   .schedulebeta-summary.empty .schedulebeta-summary-text { color: var(--ink-faint); font-style: italic; }
   .schedulebeta-edit { margin-bottom: 0; }
+  /* swipe: sideways belongs to the card, up/down still scrolls the page */
+  .schedulebeta-summary:not(.empty) { touch-action: pan-y; }
+  .sb-row-line.swipe-right, .sb-row-line.swipe-left { position: relative; overflow: hidden; border-radius: var(--radius-control); background: #4e5058; }
+  .sb-row-line.swipe-right.swipe-armed { background: #248046; }
+  .sb-row-line.swipe-left.swipe-armed { background: #da373c; }
+  .sb-row-line.swipe-right::before, .sb-row-line.swipe-left::before {
+    position: absolute; top: 50%; transform: translateY(-50%); color: #fff; font-weight: 700;
+  }
+  .sb-row-line.swipe-right::before { content: "\2713  Done"; white-space: pre; left: 1rem; }
+  .sb-row-line.swipe-left::before { content: "Delete"; right: 1rem; }
+  .sb-row-line.swipe-right .schedulebeta-summary, .sb-row-line.swipe-left .schedulebeta-summary { position: relative; }
   .schedule-row-wrap.dragging { opacity: 0.75; transform: scale(1.015); filter: drop-shadow(0 6px 14px rgba(0,0,0,0.22)); position: relative; z-index: 5; }
   /* rows are dragged by the card itself (hold on touch, drag on mouse) — no text
      selection or iOS callout while pressing */
@@ -1810,17 +1821,29 @@
     el.classList.remove("show");
     setTimeout(function () { if (el.parentNode && !el.classList.contains("show")) el.parentNode.removeChild(el); }, 350);
   }
-  function showTaskAddedToast(draft, dayK, step) {
+  function showSbToast(label, onUndo) {
+    var step = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
     var old = document.getElementById("sbToast");
     if (old) old.parentNode.removeChild(old);
     var el = document.createElement("div");
     el.id = "sbToast"; el.className = "sb-toast"; el.setAttribute("role", "status");
-    el.innerHTML = '<span>Task added</span><span class="sb-toast-dot">\u00b7</span><button type="button" class="sb-toast-undo">Undo</button>';
+    el.innerHTML = '<span>' + label + '</span><span class="sb-toast-dot">\u00b7</span><button type="button" class="sb-toast-undo">Undo</button>';
     el.querySelector(".sb-toast-undo").addEventListener("click", function () {
       hideSbToast(el);
-      // only if that save is still the latest change, and we're still on Home
+      // only if that change is still the latest one, and we're still on Home
       if (route !== "schedulebeta" || scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1] !== step) return;
       undoScheduleBeta();
+      if (onUndo) onUndo();
+    });
+    document.body.appendChild(el);
+    el.offsetWidth; // let the starting position paint, then slide in
+    el.classList.add("show");
+    clearTimeout(sbToastTimer);
+    sbToastTimer = setTimeout(function () { hideSbToast(el); }, 6000);
+  }
+  // undoing a new task also reopens it in the sheet, filled in
+  function showTaskAddedToast(draft, dayK) {
+    showSbToast("Task added", function () {
       scheduleBetaViewDate = dayK;
       var rows = scheduleBetaRows(state, dayK), bi = -1;
       rows.some(function (r, i) { if (!r.time && !r.text) { bi = i; return true; } return false; });
@@ -1829,11 +1852,6 @@
       scheduleBetaInsertAfter = -1; scheduleBetaExpandedIdx = bi; scheduleBetaAgoN = 0;
       render();
     });
-    document.body.appendChild(el);
-    el.offsetWidth; // let the starting position paint, then slide in
-    el.classList.add("show");
-    clearTimeout(sbToastTimer);
-    sbToastTimer = setTimeout(function () { hideSbToast(el); }, 6000);
   }
   function queueMutation(mutateFn) {
     var sbPre = (route === "schedulebeta" && !scheduleBetaUndoing)
@@ -2743,6 +2761,8 @@
       sec("house", "Home — your daily planner", [
         "On a computer, a <b>sidebar</b> holds the pages, and <b>Not recorded</b>, <b>Add routine</b> and <b>Undo</b> sit there under <b>Day actions</b>. On a phone they are in a row under your tasks.",
         "<b>Done</b>: tap the circle on a task. This logs it with the time it actually took; tap again to undo the log. The 3 latest completed tasks stay in view, and <b>Show earlier tasks</b> brings back older ones.",
+        "<b>Swipe right</b> on a task when you finish it: it is marked done ending right now, so the next task starts now and the ones after it move too. (Tapping the circle only ticks it and changes no times.)",
+        "<b>Swipe left</b> on a task to delete it. <b>Undo</b> brings it back. On a computer, drag the card sideways with the mouse.",
         "<b>Edit</b>: tap a task to open it in the same sheet as standard add. Changing its start time shifts the later tasks by the same amount.",
         "<b>Plan → Actual</b>: a duration shown as <i>old → new</i> means the real gap differs from the plan. Double-tap it to reset the plan.",
         "<b>Reorder</b>: drag a task card (on a phone, press and hold first). Times are re-chained.",
@@ -3475,7 +3495,7 @@
   function newTaskTimeSuggestion() {
     var lastT = null;
     scheduleBetaRows(state, scheduleBetaViewDate).forEach(function (r) { if (r.time && r.text) lastT = r; });
-    var lastDur = lastT && (state.taskDefaultDur[taskKey(lastT.category || "", lastT.text)] || 0);
+    var lastDur = lastT && ((lastT.done === "yes" && lastT.plannedMin) || state.taskDefaultDur[taskKey(lastT.category || "", lastT.text)] || 0);
     if (lastDur) return { time: minutesToHHMM(hhmmToMinutes(lastT.time) + lastDur), hint: "" };
     return { time: "", hint: lastT ? "Last: " + lastT.time : "" };
   }
@@ -4830,6 +4850,48 @@
     });
     if (next === "yes") playDoneChime();
   }
+  // swipe right = "I just finished this": the task ends now, so the next one
+  // starts now and the unfinished ones after it move by the same amount. When
+  // "now" can't be its end (another day, not started yet, or the next task is
+  // already done and recorded) it's a plain tick that changes no times.
+  function finishScheduleBetaTask(idx) {
+    var dayK = scheduleBetaViewDate;
+    var rows0 = scheduleBetaRows(state, dayK);
+    var row = rows0[idx], next = rows0[idx + 1];
+    if (!row || !row.time || row.done === "yes") return;
+    var nowM = hhmmToMinutes(nowHHMM()), startM = hhmmToMinutes(row.time);
+    if (dayK !== todayKey() || nowM < startM || (next && next.time && next.done === "yes")) {
+      setScheduleBetaDone(idx, "yes");
+      return;
+    }
+    var endM = Math.max(nowM, startM + 1);
+    var now = new Date().toISOString();
+    var entryId = uid();
+    queueMutation(function (s) {
+      var rows = scheduleBetaRows(s, dayK).slice();
+      var cur = Object.assign({}, rows[idx], { done: "yes", loggedEntryId: entryId, updatedAt: now });
+      if (next && next.time) {
+        // keep the old length as the plan, so the card shows "plan → actual"
+        if (cur.plannedMin == null) cur.plannedMin = scheduleLiveDurationMin(rows, idx);
+        var delta = endM - hhmmToMinutes(next.time);
+        for (var i = idx + 1; i < rows.length && rows[i].time && rows[i].done !== "yes"; i++) {
+          rows[i] = Object.assign({}, rows[i], { time: minutesToHHMM(hhmmToMinutes(rows[i].time) + delta), updatedAt: now });
+        }
+      } else {
+        cur.plannedMin = endM - startM;
+      }
+      rows[idx] = cur;
+      setScheduleBetaRows(s, dayK, rows);
+      s.entries.push({
+        id: entryId, startAt: makeStartAt(dayK, cur.time), endAt: "",
+        concurrent: false, task: "", category: "", stop: false, createdAt: now, updatedAt: now
+      });
+      // fills in the new entry's end, task and category from the row
+      syncScheduleBetaLoggedEntries(s, dayK);
+      return s;
+    });
+    playDoneChime();
+  }
   // adds a "Not recorded" task (and category) from startHHMM up to right now.
   // Left unticked — tick it yourself when you want it counted in your totals.
   function addScheduleBetaGap(startHHMM) {
@@ -5761,7 +5823,36 @@
   // DOM node is moved around live; state is only touched on release, when
   // the final on-screen order gets read back and committed. Pointer
   // events (not HTML5 dragstart/dragover, which touchscreens don't fire).
-  var sbPress = null; // { row, id, x, y, touch, timer, active }
+  var sbPress = null; // { row, id, x, y, touch, timer, active, swipe, dx }
+  // sideways swipe on a card: right = done now, left = delete
+  function sbSwipeMove(ev) {
+    var p = sbPress, dx = ev.clientX - p.x;
+    // a done or Later task has nothing to finish
+    if (dx > 0 && !p.row.querySelector(".sb-check-circle:not(.active)")) dx = 0;
+    p.dx = dx;
+    var line = p.row.querySelector(".sb-row-line"), card = line.querySelector(".schedulebeta-summary");
+    line.classList.toggle("swipe-right", dx > 0);
+    line.classList.toggle("swipe-left", dx < 0);
+    line.classList.toggle("swipe-armed", Math.abs(dx) >= sbSwipeNeed(card));
+    card.style.transform = "translateX(" + dx + "px)";
+  }
+  function sbSwipeNeed(card) { return Math.min(110, card.offsetWidth * 0.35); }
+  function sbSwipeEnd(p, cancelled) {
+    var line = p.row.querySelector(".sb-row-line"), card = line.querySelector(".schedulebeta-summary");
+    var dx = p.dx || 0, far = !cancelled && Math.abs(dx) >= sbSwipeNeed(card);
+    scheduleBetaSuppressClickUntil = Date.now() + 400;
+    card.style.transition = "transform 0.18s ease";
+    card.style.transform = "";
+    setTimeout(function () {
+      card.style.transition = "";
+      line.classList.remove("swipe-right", "swipe-left", "swipe-armed");
+    }, 190);
+    // a sync may have redrawn the list mid-swipe — don't act on a stale row
+    if (!far || !card.isConnected) return;
+    var idx = +card.dataset.idx;
+    if (dx > 0) { finishScheduleBetaTask(idx); showSbToast("Done"); }
+    else { deleteScheduleBetaTask(idx); showSbToast("Task deleted"); }
+  }
   function sbBeginDrag() {
     if (!sbPress || sbPress.active) return;
     sbPress.active = true;
@@ -5807,14 +5898,22 @@
   });
   function sbMove(ev) {
     if (!sbPress || ev.pointerId !== sbPress.id) return;
+    if (sbPress.swipe) { ev.preventDefault(); sbSwipeMove(ev); return; }
     if (!sbPress.active) {
-      var moved = Math.hypot(ev.clientX - sbPress.x, ev.clientY - sbPress.y);
-      if (sbPress.touch) {
-        // moved before the hold finished: that's a scroll, not a drag
-        if (moved > 8) sbCleanup();
+      var mx = Math.abs(ev.clientX - sbPress.x), my = Math.abs(ev.clientY - sbPress.y);
+      if (Math.hypot(mx, my) < 8) return;
+      if (mx > my * 1.3) {
+        clearTimeout(sbPress.timer);
+        sbPress.swipe = true;
+        if (scheduleBetaMenuIdx !== -1) {
+          scheduleBetaMenuIdx = -1;
+          var om = scheduleBetaList.querySelector(".sb-more-menu"); if (om) om.remove();
+        }
+        sbSwipeMove(ev);
         return;
       }
-      if (moved < 5) return;
+      // moved up or down before the hold finished: that's a scroll, not a drag
+      if (sbPress.touch) { sbCleanup(); return; }
       sbBeginDrag();
     }
     ev.preventDefault();
@@ -5832,8 +5931,9 @@
   }
   function sbEnd(ev) {
     if (!sbPress || ev.pointerId !== sbPress.id) return;
-    var wasActive = sbPress.active;
+    var wasActive = sbPress.active, press = sbPress;
     sbCleanup();
+    if (press.swipe) { sbSwipeEnd(press, ev.type === "pointercancel"); return; }
     if (!wasActive || !scheduleBetaDragEl) return;
     scheduleBetaSuppressClickUntil = Date.now() + 400;
     scheduleBetaDragEl.classList.remove("dragging");
