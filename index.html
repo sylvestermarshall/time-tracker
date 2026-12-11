@@ -1255,6 +1255,9 @@
       // quick-pick chips, only ones added by hand: "tasks\nName" -> {o: position,
       // at: last change, gone: deleted}. Newest change per chip wins in a merge
       chips: {},
+      // which saved tasks are offered while typing: name -> {on, at}. Off unless
+      // switched on in Categories. Newest change per task wins in a merge
+      suggest: {},
       // saved routines: id -> {name, tasks: [{task, category, mins}], o, at, gone}.
       // mins 0 = use the task's default duration. Newest change per routine wins
       routines: {},
@@ -1564,6 +1567,12 @@
       if (c && /^(tasks|categories)\n./.test(k)) chips[k] = { o: +c.o || 0, at: String(c.at || ""), gone: !!c.gone };
     });
 
+    var suggest = {};
+    Object.keys(raw.suggest && typeof raw.suggest === "object" ? raw.suggest : {}).forEach(function (k) {
+      var v = raw.suggest[k];
+      if (k && v) suggest[k] = { on: !!v.on, at: String(v.at || "") };
+    });
+
     var routines = {};
     Object.keys(raw.routines && typeof raw.routines === "object" ? raw.routines : {}).forEach(function (k) {
       var r = raw.routines[k];
@@ -1579,7 +1588,7 @@
       entries: entries, categories: Object.keys(catSet).sort(),
       goals: goals, goalKinds: goalKinds, taskGoals: taskGoals, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips, routines: routines,
+      chips: chips, routines: routines, suggest: suggest,
       deletedIds: deletedIds,
       deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
@@ -1644,6 +1653,8 @@
 
     var routines = Object.assign({}, a.routines);
     Object.keys(b.routines || {}).forEach(function (k) { if (!routines[k] || b.routines[k].at > routines[k].at) routines[k] = b.routines[k]; });
+    var suggest = Object.assign({}, a.suggest);
+    Object.keys(b.suggest || {}).forEach(function (k) { if (!suggest[k] || b.suggest[k].at > suggest[k].at) suggest[k] = b.suggest[k]; });
     var chips = Object.assign({}, a.chips);
     Object.keys(b.chips || {}).forEach(function (k) { if (!chips[k] || b.chips[k].at > chips[k].at) chips[k] = b.chips[k]; });
     // a plain Object.assign would let whichever side merges in *last* win a
@@ -1676,7 +1687,7 @@
       taskDefaultDur: Object.assign({}, a.taskDefaultDur, b.taskDefaultDur),
       taskCatalog: mergeTaskCatalog(a.taskCatalog, b.taskCatalog, a.taskCatalogUpdatedAt, b.taskCatalogUpdatedAt),
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips,
+      chips: chips, suggest: suggest,
       deletedIds: deletedIds, deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
@@ -2642,7 +2653,7 @@
       (byCat[c] || (byCat[c] = [])).push(t);
     });
 
-    var html = '<p class="goals-intro">Define the tasks you do under each category. Start typing one of them in a task field on Home and it’ll offer it — pick it and the category fills in automatically (you can still edit it).</p>' +
+    var html = '<p class="goals-intro">Define the tasks you do under each category. <b>Switch a task on</b> to have it suggested as you type; pick it and the category fills in automatically (you can still edit it).</p>' +
       '<div class="field">' +
         '<label class="lbl" for="newCatInput">Add a category</label>' +
         '<div class="row"><input type="text" id="newCatInput" placeholder="e.g. Work">' +
@@ -2666,6 +2677,7 @@
             ? tasks.map(function (t) {
                 return '<div class="goal-row" data-task="' + escapeHtml(t) + '">' +
                   '<span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(t) + "</span></span>" +
+                  '<input type="checkbox" class="switch tasklib-suggest" title="Show in suggestions" aria-label="Show ' + escapeHtml(t) + ' in suggestions"' + (isSuggested(t) ? " checked" : "") + ">" +
                   '<button type="button" class="btn btn-ghost btn-small" data-act="edit-task">Edit</button>' +
                   '<button type="button" class="btn btn-ghost btn-small" data-act="remove-task">Remove</button>' +
                 "</div>";
@@ -2748,7 +2760,7 @@
       sec("plus", "Adding a task: standard add", [
         "Tap (or click) <b>Add task</b>. A full-screen sheet on phones, or a pop-up on desktop, has Start time, Task and Category.",
         "Type four digits for the time (0930), or use <b>Now</b> / <b>-1m</b> (steps back a minute at a time, up to 5).",
-        "Type the task and pick from the suggestions. Picking a saved task with a category (or choosing a category) saves straight away.",
+        "Type the task and pick from the suggestions (the tasks switched on in Menu → Categories). Picking a saved task with a category (or choosing a category) saves straight away.",
         "If the last task has a default duration, the start time is filled in for you. If it doesn't, the empty box shows when the last task started.",
         "Leave the start time empty (<b>×</b> clears it) to add the task to <b>Later</b>."
       ]) +
@@ -2797,7 +2809,7 @@
       sec("menu", "Menu", [
         "<b>Routines</b> — build and edit routines.",
         "<b>Settings</b> — turn the task-done sound on or off, separately on each device.",
-        "<b>Categories</b> — define the tasks under each category. This powers the suggestions.",
+        "<b>Categories</b> — define the tasks under each category. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off).",
         "<b>Compare</b> — compare two dates across up to 3 categories, hour by hour.",
         "<b>Goals</b> — a daily time goal for each category.",
         "<b>Tasks</b> — default duration and optional daily budget for each task.",
@@ -3608,6 +3620,13 @@
       if (cat && editBox.closest(".sb-sheet")) { saveScheduleBetaForm(editBox); return; }
       catEl.focus();
     }, function () { catEl.focus(); }, "always");
+    // a task that isn't suggested still brings its category when typed in full
+    taskEl.addEventListener("blur", function () {
+      var name = findCaseInsensitive(Object.keys(state.taskCatalog), taskEl.value.trim());
+      if (!name || catEl.value.trim()) return;
+      catEl.value = state.taskCatalog[name];
+      fillScheduleBetaDefaultDur(editBox, prefix, name, catEl.value);
+    });
     // Enter on an empty task field still moves on; Enter on category saves
     taskEl.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter" && !ev.defaultPrevented) { ev.preventDefault(); catEl.focus(); }
@@ -5107,6 +5126,7 @@
       s.deletedTaskCatalog = Object.assign({}, s.deletedTaskCatalog);
       s.deletedTaskCatalog[task] = iso;
       followChip(s, "tasks", task, "");
+      if (s.suggest[task]) putSuggest(s, task, false);
       return s;
     });
   }
@@ -5131,6 +5151,7 @@
       s.deletedTaskCatalog[oldTask] = iso;
       reviveTaskCatalog(s, target);
       followChip(s, "tasks", oldTask, target);
+      if (s.suggest[oldTask] && s.suggest[oldTask].on) { putSuggest(s, target, true); putSuggest(s, oldTask, false); }
       renameInRoutines(s, "task", oldTask, target);
       return s;
     });
@@ -5244,11 +5265,16 @@
       .slice(0, 8)
       .map(function (c) { return { name: c, count: counts[c] || 0 }; });
   }
+  function isSuggested(task) { return !!(state.suggest[task] && state.suggest[task].on); }
+  function putSuggest(s, task, on) {
+    s.suggest = Object.assign({}, s.suggest);
+    s.suggest[task] = { on: !!on, at: new Date().toISOString() };
+  }
   function taskMatches(query) {
     var q = (query || "").trim().toLowerCase();
     if (!q) return [];
     return Object.keys(state.taskCatalog)
-      .filter(function (t) { return t.toLowerCase().indexOf(q) >= 0; })
+      .filter(function (t) { return isSuggested(t) && t.toLowerCase().indexOf(q) >= 0; })
       .sort(function (a, b) {
         var aStarts = a.toLowerCase().indexOf(q) === 0, bStarts = b.toLowerCase().indexOf(q) === 0;
         if (aStarts !== bStarts) return aStarts ? -1 : 1;
@@ -6069,6 +6095,11 @@
       openDeleteCatModal(deleteCatBtn.closest(".goal-section").dataset.cat);
       return;
     }
+  });
+  tasklibList.addEventListener("change", function (ev) {
+    if (!ev.target.classList.contains("tasklib-suggest")) return;
+    var task = ev.target.closest(".goal-row").dataset.task, on = ev.target.checked;
+    queueMutation(function (s) { putSuggest(s, task, on); return s; });
   });
   tasklibList.addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter") return;
