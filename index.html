@@ -1043,6 +1043,9 @@
   var state = emptyState(); // filled in for real by initSync(); see emptyState() below for the full shape
   var pendingSync = false;
   var flushTimer = null;
+  var FLUSH_DELAY_MS = 2000; // a run of quick edits goes up as one save
+  var RETRY_DELAYS_MS = [5000, 15000, 60000, 300000]; // then every 5 minutes
+  var flushing = false, retryCount = 0;
   var syncMode = "init";
   var viewDate = todayKey();
   // per-viewer display choice: count overlapping ("alongside") time only as
@@ -1745,6 +1748,7 @@
       return fetch(GITHUB_API + "/gists/" + cached, { headers: ghHeaders() }).then(function (res) {
         if (res.status === 401) return Promise.reject({ code: "bad_token" });
         if (res.ok) return cached;
+        if (res.status !== 404) return Promise.reject({ code: "http_error" });
         return searchOrCreateGist();
       });
     }
@@ -1882,7 +1886,7 @@
     pendingSync = true;
     setSyncStatus("syncing");
     clearTimeout(flushTimer);
-    flushTimer = setTimeout(flushToRemote, 800);
+    flushTimer = setTimeout(flushToRemote, FLUSH_DELAY_MS);
   }
   // same as queueMutation but skips render() — for a text-field commit on a
   // page with more than one field per record (the ABC page's A/B/C
@@ -1900,7 +1904,7 @@
     pendingSync = true;
     setSyncStatus("syncing");
     clearTimeout(flushTimer);
-    flushTimer = setTimeout(flushToRemote, 800);
+    flushTimer = setTimeout(flushToRemote, FLUSH_DELAY_MS);
   }
 
   // fetch whatever's currently on the gist and merge it into `state` before
@@ -1913,7 +1917,15 @@
       return res.json();
     }).then(function (gist) {
       var file = gist.files && gist.files[GIST_FILENAME];
-      var remote = file && file.content ? JSON.parse(file.content) : null;
+      if (!file) return null;
+      // past about 1 MB the API cuts the content off; the whole file is at raw_url
+      if (!file.truncated) return file.content;
+      return fetch(file.raw_url).then(function (res) {
+        if (!res.ok) return Promise.reject({ code: "http_error" });
+        return res.text();
+      });
+    }).then(function (content) {
+      var remote = content ? JSON.parse(content) : null;
       if (!remote) return false;
       var remoteState = normalizeState(remote);
       var merged = mergeState(state, remoteState);
@@ -1926,8 +1938,11 @@
     });
   }
 
+  // one save at a time: two overlapping writes to the same gist get rejected
   function flushToRemote() {
-    if (!getToken() || !pendingSync) return;
+    if (!getToken() || !pendingSync || flushing) return;
+    clearTimeout(flushTimer);
+    flushing = true;
     pendingSync = false;
     findOrCreateGist().then(function (gistId) {
       return pullAndMerge(gistId).then(function () {
@@ -1938,12 +1953,25 @@
     }).then(function (res) {
       if (res.status === 401) return Promise.reject({ code: "bad_token" });
       if (!res.ok) return Promise.reject({ code: "http_error" });
+      flushing = false;
+      retryCount = 0;
+      // something changed while this save was on its way
+      if (pendingSync) { clearTimeout(flushTimer); flushTimer = setTimeout(flushToRemote, FLUSH_DELAY_MS); return; }
       setSyncStatus("synced");
     }).catch(function (err) {
-      pendingSync = true;
-      setSyncStatus(err && err.code === "bad_token" ? "badtoken" : "error");
+      flushing = false;
+      syncFailed(err);
     });
   }
+  // keeps trying by itself; a bad token needs you, so that one just reports
+  function syncFailed(err) {
+    pendingSync = true;
+    if (err && err.code === "bad_token") { setSyncStatus("badtoken"); return; }
+    setSyncStatus("error");
+    clearTimeout(flushTimer);
+    flushTimer = setTimeout(flushToRemote, RETRY_DELAYS_MS[Math.min(retryCount++, RETRY_DELAYS_MS.length - 1)]);
+  }
+  window.addEventListener("online", function () { if (syncMode === "error") flushToRemote(); });
 
   function initSync() {
     state = loadLocalCache();
@@ -1961,9 +1989,7 @@
         clearTimeout(flushTimer);
         flushTimer = setTimeout(flushToRemote, 500);
       }
-    }).catch(function (err) {
-      setSyncStatus(err && err.code === "bad_token" ? "badtoken" : "error");
-    });
+    }).catch(syncFailed);
   }
 
   // ---------- derived: entries with end times ----------
