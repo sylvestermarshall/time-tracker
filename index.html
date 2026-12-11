@@ -796,6 +796,35 @@
   .tabbar { background: var(--line-soft); }
   .schedulebeta-summary:not(.empty), .sb-sleep-card { background: var(--field); }
   .tab-btn.active { color: #f2f3f5; }
+
+  /* ---------- desktop sidebar (the tab bar, stood up on the left) ---------- */
+  .side-only { display: none; }
+  @media (hover: hover) and (pointer: fine) and (min-width: 760px) {
+    body { padding-left: 14rem; }
+    .shell { max-width: 46rem; padding: 0 2.5rem 2.5rem; }
+    .tabbar {
+      top: 0; right: auto; width: 14rem; flex-direction: column; gap: 0.2rem; overflow-y: auto;
+      background: var(--surface); border-top: 0; border-right: 1px solid var(--line-soft); box-shadow: none; padding: 1.3rem 0.7rem;
+    }
+    .side-only { display: block; }
+    .side-title { font-size: 1.25rem; font-weight: 700; padding: 0 0.7rem; margin-bottom: 1.4rem; }
+    .side-label { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); padding: 0 0.7rem; margin-bottom: 0.3rem; }
+    .side-divider { height: 1px; background: var(--line); margin: 0.9rem 0.7rem 1rem; }
+    .tab-btn, .side-btn {
+      flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 0.8rem; width: 100%; text-align: left;
+      border: 0; background: none; font: inherit; color: var(--ink-soft); cursor: pointer; padding: 0.6rem 0.7rem; border-radius: var(--radius-control);
+    }
+    .tab-btn span { font-size: 0.92rem; font-weight: 500; }
+    .side-btn { font-size: 0.92rem; font-weight: 500; }
+    .side-btn svg { width: 1.15rem; height: 1.15rem; margin: 0 0.05rem; }
+    .tab-btn:hover, .side-btn:hover:not(:disabled) { background: var(--line-soft); color: var(--ink); }
+    .tab-btn.active, .tab-btn.active:hover { background: var(--accent-soft); color: #b5baff; }
+    .side-btn:disabled { opacity: 0.4; cursor: default; }
+    /* the day actions live in the sidebar here, and Home needs no page title */
+    .sb-toolbar { display: none; }
+    body[data-route="schedulebeta"] .header-row { display: none; }
+    .sb-fab, .sb-fab:hover { color: #b5baff; }
+  }
 </style>
 </head>
 <body>
@@ -897,10 +926,20 @@
 
 <!-- persistent bottom navigation -->
 <nav class="tabbar" id="tabbar">
+  <div class="side-only side-title">Time Tracker</div>
+  <div class="side-only side-label">Workspace</div>
   <button type="button" class="tab-btn" data-tab="home"><i data-lucide="house"></i><span>Home</span></button>
   <button type="button" class="tab-btn" data-tab="overview"><i data-lucide="bar-chart-2"></i><span>Overview</span></button>
   <button type="button" class="tab-btn" data-tab="abc"><i data-lucide="brain"></i><span>ABC</span></button>
   <button type="button" class="tab-btn" data-tab="menu"><i data-lucide="menu"></i><span>Menu</span></button>
+  <!-- desktop only: each button presses its twin on the Home page -->
+  <div class="side-only" id="sideActions">
+    <div class="side-divider"></div>
+    <div class="side-label">Day actions</div>
+    <button type="button" class="side-btn" data-for="sbGapBtn"><i data-lucide="history"></i>Not recorded</button>
+    <button type="button" class="side-btn" data-for="sbRoutineBtn"><i data-lucide="refresh-cw"></i>Add routine</button>
+    <button type="button" class="side-btn" data-for="sbUndoBtn"><i data-lucide="undo-2"></i>Undo</button>
+  </div>
 </nav>
 
 <!-- sync modal -->
@@ -2671,6 +2710,7 @@
         "Chips are only the ones you make: <b>+ Add</b> creates one. Press and hold a chip to delete it (<b>×</b>) or drag it into order."
       ]) +
       sec("house", "Home — your daily planner", [
+        "On a computer, a <b>sidebar</b> holds the pages, and <b>Not recorded</b>, <b>Add routine</b> and <b>Undo</b> sit there under <b>Day actions</b>. On a phone they are in a row under your tasks.",
         "<b>Done</b>: tap the circle on a task. This logs it with the time it actually took; tap again to undo the log. The 3 latest completed tasks stay in view, and <b>Show earlier tasks</b> brings back older ones.",
         "<b>Edit</b>: tap a task to open it in the same sheet as standard add. Changing its start time shifts the later tasks by the same amount.",
         "<b>Plan → Actual</b>: a duration shown as <i>old → new</i> means the real gap differs from the plan. Double-tap it to reset the plan.",
@@ -3975,6 +4015,7 @@
       (blankIdx >= 0 && scheduleBetaExpandedIdx !== blankIdx ?
         '<button type="button" class="sb-fab" id="sbFab" data-idx="' + blankIdx + '"><i data-lucide="plus"></i>Add task</button>' : "");
 
+    syncSideActions();
     positionRowMenu();
     syncSheetHistory(!!box.querySelector(".sb-sheet") || !!sbQuickEl);
     var gapTime = box.querySelector(".sbg-time");
@@ -5289,6 +5330,12 @@
     home: goHome, overview: goToOverview, abc: goToAbc, menu: goToMenu
   };
   document.getElementById("tabbar").addEventListener("click", function (ev) {
+    var side = ev.target.closest(".side-btn");
+    if (side) {
+      var twin = document.getElementById(side.dataset.for);
+      if (twin) twin.click();
+      return;
+    }
     var btn = ev.target.closest(".tab-btn");
     if (!btn) return;
     TAB_ACTIONS[btn.dataset.tab]();
@@ -5770,7 +5817,17 @@
     reorderScheduleBeta(newOrderIdx);
   }
 
+  // greys out a sidebar action whenever Home has no usable button for it
+  function syncSideActions() {
+    document.querySelectorAll("#sideActions .side-btn").forEach(function (btn) {
+      var twin = document.getElementById(btn.dataset.for);
+      btn.disabled = !twin || twin.disabled;
+    });
+  }
+
   function updateTabbar() {
+    document.body.dataset.route = route;
+    document.getElementById("sideActions").hidden = route !== "schedulebeta";
     // Goals/Tasks/Categories/Compare/Chips/Trend/Day have no tab of their own —
     // they're reached through Menu, so anything else falls back to highlighting it.
     var activeTab = route === "schedulebeta" ? "home" : route === "overview" || route === "abc" ? route : "menu";
