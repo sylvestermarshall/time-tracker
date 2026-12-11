@@ -98,6 +98,8 @@
   .time-wrap { display: flex; gap: 0.4rem; }
   .time-wrap input { flex: 1; }
   .input-clear-wrap { position: relative; }
+  .time-wrap .time-clear-wrap { flex: 1; min-width: 0; display: flex; }
+  .sb-later-label { margin: 1rem 0 0.5rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
   .input-clear-wrap input { padding-right: 2.2rem; }
   .field-clear {
     display: none; position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%);
@@ -1008,7 +1010,6 @@
   var scheduleBetaDragEl = null, scheduleBetaDragPointerId = null;
   var scheduleBetaDurTap = { idx: -1, t: 0 }; // last tap on a duration box, for double-tap reset
   var scheduleBetaSuppressClickUntil = 0; // swallow the click a finished drag would otherwise fire
-  // last category picked in the quick-add "Later" box, so a run of tasks keeps it
   // which day's schedule Schedule Beta is currently showing — independent
   // of Home/Day's own viewDate, since you might be reviewing yesterday's
   // Schedule Beta while Home still shows today
@@ -2542,7 +2543,7 @@
       (byCat[c] || (byCat[c] = [])).push(t);
     });
 
-    var html = '<p class="goals-intro">Define the tasks you do under each category. Start typing one of them in the Later field on Home (or a row’s Task field) and it’ll offer it — pick it and the category fills in automatically (you can still edit it).</p>' +
+    var html = '<p class="goals-intro">Define the tasks you do under each category. Start typing one of them in a task field on Home and it’ll offer it — pick it and the category fills in automatically (you can still edit it).</p>' +
       '<div class="field">' +
         '<label class="lbl" for="newCatInput">Add a category</label>' +
         '<div class="row"><input type="text" id="newCatInput" placeholder="e.g. Work">' +
@@ -2645,7 +2646,7 @@
         "<b>Routines</b>: build them under Menu → Routines. On Home, <b>Start routine</b> (or <b>Add routine</b>) puts all its tasks in from the time you type.",
         "<b>Quick add</b>: swipe up on <b>Add task</b> (on a computer, double-click it), type the time, then tap a task. <b>+ Add</b> makes a new chip; press and hold a chip to delete it (<b>×</b>) or drag it into order.",
         "Double-tap a changed duration (<i>old → new</i>) to reset the plan to the new time. Press and drag a task card to reorder it (on a phone, press and hold first). Tap <b>⋯</b> on a row for <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one) and <b>Delete</b>.",
-        "<b>Later</b> list: type a task with no time (suggestions from your saved tasks appear as you type, and fill in the category). Give it a time later to slot it in.",
+        "<b>Later</b> list: add a task and leave the start time empty. It waits under your timed tasks; tap it and give it a time to slot it in.",
         "<b>Not recorded…</b> (today only) fills the time since your last task, up to right now, as a “Not recorded” task (start time pre-filled, editable). Tick it done when you want it counted.",
         "<b>Sleep</b> — give a task the category “Sleep” and it carries past midnight: the whole night counts on the day you wake up (shown as one card at the top of that day), never split across two days. Start your first task of the morning to end it.",
         "Use the arrows or the date picker to view other days. Each day keeps its own plan.",
@@ -3276,14 +3277,18 @@
   // rows are), task + chips + autocomplete, category + chips + autocomplete.
   // prefix namespaces the field classes/data-acts so the two forms' fields
   // never collide if both happened to render at once.
-  function scheduleBetaFormFieldsHtml(prefix, row, includeDuration) {
+  var OPTIONAL_TIME_HINT = ' <span class="opt">· empty = later</span>';
+  var TIME_CLEAR_BTN = '<button type="button" class="field-clear" data-act="time-clear" aria-label="Clear start time" tabindex="-1">&times;</button>';
+  function scheduleBetaFormFieldsHtml(prefix, row, includeDuration, timeOptional) {
     row = row || { time: "", text: "", category: "" };
     var timeH = (
       '<div class="field">' +
-        '<label class="lbl"><i data-lucide="clock"></i>Start time</label>' +
+        '<label class="lbl"><i data-lucide="clock"></i>Start time' + (timeOptional ? OPTIONAL_TIME_HINT : "") + "</label>" +
         '<div class="time-wrap">' +
+          (timeOptional ? '<div class="input-clear-wrap time-clear-wrap">' : "") +
           '<input type="text" class="time-in ' + prefix + '-time" inputmode="numeric" enterkeyhint="next" autocomplete="off" maxlength="5" ' +
             'placeholder="0930" aria-label="Start time, 24-hour, type four digits" value="' + escapeHtml(row.time) + '">' +
+          (timeOptional ? TIME_CLEAR_BTN + "</div>" : "") +
           '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-now">Now</button>' +
           '<button type="button" class="btn btn-ghost btn-small" data-act="' + prefix + '-ago" title="Tap to step back a minute at a time (up to 5)">-1m</button>' +
         "</div>" +
@@ -3358,7 +3363,7 @@
       if (sug.time) row = Object.assign({}, row, { time: sug.time });
       lastHint = sug.hint;
     }
-    var fields = scheduleBetaFormFieldsHtml("sbe", row, false);
+    var fields = scheduleBetaFormFieldsHtml("sbe", row, false, !row.time || isNew);
     if (lastHint) fields = fields.replace('placeholder="0930"', 'placeholder="' + escapeHtml(lastHint) + '"');
     // adding and editing share one sheet (full screen on phones, pop-up on
     // desktop), so a change to standard add shows up in editing too
@@ -3547,9 +3552,10 @@
     el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet sbq">' +
       '<div class="sb-sheet-head"><div class="sb-sheet-title">Quick add</div>' +
         '<button type="button" class="iconbtn sbq-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
-      '<div class="field"><label class="lbl"><i data-lucide="clock"></i>Start time</label><div class="time-wrap">' +
-        '<input type="text" class="time-in sbq-time" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" ' +
+      '<div class="field"><label class="lbl"><i data-lucide="clock"></i>Start time' + OPTIONAL_TIME_HINT + '</label><div class="time-wrap">' +
+        '<div class="input-clear-wrap time-clear-wrap"><input type="text" class="time-in sbq-time" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" ' +
           'placeholder="' + escapeHtml(sug.hint || "0930") + '" aria-label="Start time, 24-hour, type four digits" value="' + escapeHtml(sug.time) + '">' +
+        TIME_CLEAR_BTN + "</div>" +
         '<button type="button" class="btn btn-ghost btn-small" data-act="sbq-now">Now</button>' +
         '<button type="button" class="btn btn-ghost btn-small" data-act="sbq-ago">-1m</button>' +
       "</div></div>" +
@@ -3571,7 +3577,7 @@
     }
     function finish(category) {
       var t = normTime(timeEl.value);
-      if (!t) { timeEl.focus(); return; }
+      if (!t && timeEl.value.trim()) { timeEl.focus(); return; } // half-typed
       var bi = -1;
       scheduleBetaRows(state, scheduleBetaViewDate).some(function (r, i) { if (!r.time && !r.text) { bi = i; return true; } return false; });
       if (bi < 0) return;
@@ -3587,7 +3593,6 @@
       var cat = pickedCat || state.taskCatalog[picked] || "";
       mark("categories", cat);
       el.querySelector(".sbq-cat-for").textContent = cat ? "Category" : "Category for " + picked;
-      if (!normTime(timeEl.value)) { timeEl.focus(); return; }
       if (!cat) { timeEl.blur(); catsBox.scrollIntoView({ block: "end", behavior: "smooth" }); return; }
       finish(cat);
     }
@@ -3705,6 +3710,7 @@
     el.addEventListener("click", function (ev) {
       if (ev.target.closest(".sbq-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
       if (ev.target.closest('[data-act="sbq-now"]')) { setTime(nowHHMM()); return; }
+      if (ev.target.closest('[data-act="time-clear"]')) { timeEl.value = ""; return; }
       var ago = ev.target.closest('[data-act="sbq-ago"]');
       if (ago) {
         agoN = (agoN % 5) + 1;
@@ -3895,6 +3901,8 @@
         (hasRoutines ? "Fill the day with your usual tasks" : "The tasks you do every day, added in one go") + "</small></span></button>" : "") +
       (scheduleBetaInsertAfter === -2 ? scheduleBetaInsertFormHtml(-1) : "") +
       '<div class="schedule-rows sb-timed">' + pick(function (r) { return !!r.time; }) + "</div>" +
+      // tasks added without a time wait here until they get one
+      (hasLater ? '<div class="sb-later-label">Later</div><div class="schedule-rows sb-later">' + pick(function (r) { return !r.time && r.text; }) + "</div>" : "") +
       // the blank slot itself is shown as a floating "Add task" button instead
       '<div class="schedule-rows sb-blank">' +
         (function () { var seen = false; return pick(function (r) { if (r.time || r.text || seen) return false; seen = true; return true; }).replace(/class="schedulebeta-summary empty"/, 'class="schedulebeta-summary empty" hidden'); })() +
@@ -3906,29 +3914,12 @@
       '<div style="margin:0 0 0.8rem;"><button type="button" class="btn btn-ghost btn-small" id="sbUndoBtn"' +
         (scheduleBetaUndoStack.length ? "" : " disabled") + ' title="Undo the last change (up to ' + SB_UNDO_MAX + ' steps)">' +
         '<i data-lucide="undo-2"></i>Undo' + (scheduleBetaUndoStack.length ? " (" + scheduleBetaUndoStack.length + ")" : "") + "</button></div>" +
-      scheduleBetaGapHtml(rows) +
-      '<div class="time-wrap" style="margin-bottom:0.9rem;">' +
-        '<div style="position:relative;flex:1;min-width:0;">' +
-          '<input type="text" id="sbLaterInput" placeholder="Add a task for later — no time needed" autocomplete="off" aria-label="Add a task for later">' +
-          '<div class="ac-list" id="sbLaterAc" hidden></div>' +
-        "</div>" +
-        '<button type="button" class="btn btn-ghost btn-small" id="sbLaterAddBtn"><i data-lucide="plus"></i>Later</button>' +
-      "</div>" +
-      (hasLater ? '<div class="schedule-rows sb-later" style="margin-top:1rem;">' + pick(function (r) { return !r.time && r.text; }) + "</div>" : "");
+      scheduleBetaGapHtml(rows);
 
     positionRowMenu();
     syncSheetHistory(!!box.querySelector(".sb-sheet") || !!sbQuickEl);
     var gapTime = box.querySelector(".sbg-time");
     if (gapTime) attachTimeInput(gapTime);
-
-    // saved-task suggestions on the Later field: picking one fills the task
-    // and selects its saved category
-    var laterInput = document.getElementById("sbLaterInput");
-    if (laterInput) {
-      wireTaskAc(laterInput, document.getElementById("sbLaterAc"), function (name) {
-        laterInput.value = name;
-      }, function () { document.getElementById("sbLaterAddBtn").click(); }, true);
-    }
 
     // at most one of these is ever open at once (opening either one closes
     // the other — see the click handler), so there's only ever a single
@@ -4727,22 +4718,6 @@
     render();
     return true;
   }
-  // quick-add a "Later" task: just a name, no time. Takes the first blank
-  // slot (growing the day if full); setScheduleBetaRows then keeps it after
-  // the last timed row
-  function addScheduleBetaLater(text, category) {
-    var dayK = scheduleBetaViewDate;
-    var now = new Date().toISOString();
-    queueMutation(function (s) {
-      var rows = scheduleBetaRows(s, dayK).slice();
-      var free = -1;
-      for (var i = 0; i < rows.length; i++) { if (!rows[i].time && !rows[i].text) { free = i; break; } }
-      if (free === -1) { free = rows.length; rows.push(blankScheduleBetaRow()); }
-      rows[free] = { time: "", text: text, category: category || "", plannedMin: null, done: "", loggedEntryId: "", updatedAt: now };
-      setScheduleBetaRows(s, dayK, rows);
-      return s;
-    });
-  }
   function resetScheduleBetaPlan(idx) {
     var dayK = scheduleBetaViewDate;
     var now = new Date().toISOString();
@@ -5426,20 +5401,6 @@
       render();
       return;
     }
-    if (ev.target.closest("#sbLaterAddBtn")) {
-      var laterEl = document.getElementById("sbLaterInput");
-      if (!laterEl.value.trim()) { laterEl.focus(); return; }
-      // no category picker here — a task already saved under a category
-      // (exact name, any capitalisation) brings its category along; anything
-      // else is set when the task gets a time
-      var laterText = laterEl.value.trim(), laterCat = "";
-      Object.keys(state.taskCatalog).some(function (t) {
-        if (t.toLowerCase() === laterText.toLowerCase()) { laterCat = state.taskCatalog[t]; return true; }
-        return false;
-      });
-      addScheduleBetaLater(laterText, laterCat);
-      return;
-    }
     var pushTomorrowBtn = ev.target.closest('[data-act="schedulebeta-push-tomorrow"]');
     if (pushTomorrowBtn) { pushScheduleBetaRowToTomorrow(+pushTomorrowBtn.dataset.idx); return; }
     var doneYesBtn = ev.target.closest('[data-act="schedulebeta-done-yes"]');
@@ -5504,6 +5465,8 @@
       agoBtnEl.textContent = "-" + scheduleBetaAgoN + "m";
       return;
     }
+    var timeClearBtn = ev.target.closest('[data-act="time-clear"]');
+    if (timeClearBtn) { timeClearBtn.parentNode.querySelector("input").value = ""; return; }
     var taskClearBtn = ev.target.closest('[data-act="sbe-task-clear"], [data-act="sbi-task-clear"]');
     if (taskClearBtn) {
       var p3 = taskClearBtn.dataset.act.split("-")[0];
@@ -5627,10 +5590,6 @@
       if (ga) ga.click();
       return;
     }
-    if (ev.key !== "Enter" || ev.target.id !== "sbLaterInput" || ev.defaultPrevented) return;
-    ev.preventDefault();
-    var btn = document.getElementById("sbLaterAddBtn");
-    if (btn) btn.click();
   });
   scheduleBetaList.addEventListener("change", function (ev) {
     var picker = ev.target.closest("#sbDayPicker");
