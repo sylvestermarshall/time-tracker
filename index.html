@@ -1044,6 +1044,11 @@
   var pendingSync = false;
   var flushTimer = null;
   var FLUSH_DELAY_MS = 2000; // a run of quick edits goes up as one save
+  // GitHub stops accepting gist saves at roughly 100 an hour, so after one
+  // save the next waits; everything changed in between goes up together
+  var MIN_SAVE_GAP_MS = 60000;
+  var LIMIT_WAIT_MS = 5 * 60000; // how long to leave GitHub alone once it says no
+  var lastSaveAt = 0, blockedUntil = 0;
   var RETRY_DELAYS_MS = [5000, 15000, 60000, 300000]; // then every 5 minutes
   var flushing = false, retryCount = 0;
   var syncMode = "init";
@@ -1892,8 +1897,7 @@
     if (!getToken()) return;
     pendingSync = true;
     setSyncStatus("syncing");
-    clearTimeout(flushTimer);
-    flushTimer = setTimeout(flushToRemote, FLUSH_DELAY_MS);
+    scheduleFlush();
   }
   // same as queueMutation but skips render() — for a text-field commit on a
   // page with more than one field per record (the ABC page's A/B/C
@@ -1910,8 +1914,7 @@
     if (!getToken()) return;
     pendingSync = true;
     setSyncStatus("syncing");
-    clearTimeout(flushTimer);
-    flushTimer = setTimeout(flushToRemote, FLUSH_DELAY_MS);
+    scheduleFlush();
   }
 
   // fetch whatever's currently on the gist and merge it into `state` before
@@ -1945,6 +1948,17 @@
     });
   }
 
+  function scheduleFlush() {
+    clearTimeout(flushTimer);
+    var due = Math.max(Date.now() + FLUSH_DELAY_MS, lastSaveAt + MIN_SAVE_GAP_MS, blockedUntil);
+    flushTimer = setTimeout(flushToRemote, due - Date.now());
+    // still blocked: keep saying so rather than "Saving…"
+    if (blockedUntil > Date.now()) setSyncStatus("error");
+  }
+  // leaving the app: don't sit on unsaved changes
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden" && Date.now() >= blockedUntil && Date.now() - lastSaveAt > 15000) flushToRemote();
+  });
   // one save at a time: two overlapping writes to the same gist get rejected
   function flushToRemote() {
     if (!getToken() || !pendingSync || flushing) return;
@@ -1962,8 +1976,10 @@
       if (!res.ok) return httpError("save", res);
       flushing = false;
       retryCount = 0;
+      lastSaveAt = Date.now();
+      blockedUntil = 0;
       // something changed while this save was on its way
-      if (pendingSync) { clearTimeout(flushTimer); flushTimer = setTimeout(flushToRemote, FLUSH_DELAY_MS); return; }
+      if (pendingSync) { scheduleFlush(); return; }
       setSyncStatus("synced");
     }).catch(function (err) {
       flushing = false;
@@ -1976,9 +1992,15 @@
     if (err && err.code === "bad_token") { setSyncStatus("badtoken"); return; }
     // no detail = the request never got an answer (offline, blocked) or a bug
     syncErrorText = (err && err.detail) || String((err && err.message) || err);
+    var wait = RETRY_DELAYS_MS[Math.min(retryCount++, RETRY_DELAYS_MS.length - 1)];
+    if (/rate limit/i.test(syncErrorText)) {
+      syncErrorText = "GitHub’s save limit reached; your changes are kept on this device and will sync by themselves";
+      wait = LIMIT_WAIT_MS;
+      blockedUntil = Date.now() + wait;
+    }
     setSyncStatus("error");
     clearTimeout(flushTimer);
-    flushTimer = setTimeout(flushToRemote, RETRY_DELAYS_MS[Math.min(retryCount++, RETRY_DELAYS_MS.length - 1)]);
+    flushTimer = setTimeout(flushToRemote, wait);
   }
   window.addEventListener("online", function () { if (syncMode === "error") flushToRemote(); });
 
@@ -1995,8 +2017,7 @@
         // this device had unsynced work the gist didn't have — push the merged
         // result back up so the rest of the merge round-trips to other devices
         pendingSync = true;
-        clearTimeout(flushTimer);
-        flushTimer = setTimeout(flushToRemote, 500);
+        scheduleFlush();
       }
     }).catch(syncFailed);
   }
