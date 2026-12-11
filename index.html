@@ -70,7 +70,7 @@
     background: currentColor; flex-shrink: 0;
   }
   .sync-pill.ok { color: var(--accent); background: var(--accent-soft); }
-  .sync-pill.err { color: var(--danger); background: var(--danger-soft); text-decoration: underline; }
+  .sync-pill.err { color: var(--danger); background: var(--danger-soft); text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
 
   /* ---------- add form ---------- */
   .panel {
@@ -1721,6 +1721,13 @@
   function setCachedGistId(id) { try { if (id) localStorage.setItem(GIST_ID_KEY, id); else localStorage.removeItem(GIST_ID_KEY); } catch (e) {} }
   function ghHeaders() { return { "Authorization": "token " + getToken(), "Accept": "application/vnd.github+json" }; }
 
+  var syncErrorText = ""; // why the last sync failed, shown on the warning
+  function httpError(step, res) {
+    var fail = function (msg) {
+      return Promise.reject({ code: "http_error", detail: step + " " + res.status + (msg ? ": " + String(msg).slice(0, 120) : "") });
+    };
+    return res.json().then(function (b) { return fail(b && b.message); }, function () { return fail(""); });
+  }
   function setSyncStatus(mode) {
     syncMode = mode;
     document.querySelectorAll(".sync-pill").forEach(function (pill) {
@@ -1729,7 +1736,7 @@
       else if (mode === "syncing") { pill.textContent = "Saving…"; pill.classList.add("ok"); }
       else if (mode === "local") { pill.textContent = "Local only — tap to set up sync"; pill.classList.add("err"); }
       else if (mode === "badtoken") { pill.textContent = "Sync key not working — tap to fix"; pill.classList.add("err"); }
-      else if (mode === "error") { pill.textContent = "Not synced — tap to retry"; pill.classList.add("err"); }
+      else if (mode === "error") { pill.textContent = "Not synced (" + (syncErrorText || "unknown") + ") — tap to retry"; pill.classList.add("err"); }
       else { pill.textContent = "Checking sync…"; }
     });
     updateSyncPillVisibility();
@@ -1748,7 +1755,7 @@
       return fetch(GITHUB_API + "/gists/" + cached, { headers: ghHeaders() }).then(function (res) {
         if (res.status === 401) return Promise.reject({ code: "bad_token" });
         if (res.ok) return cached;
-        if (res.status !== 404) return Promise.reject({ code: "http_error" });
+        if (res.status !== 404) return httpError("find", res);
         return searchOrCreateGist();
       });
     }
@@ -1757,7 +1764,7 @@
   function searchOrCreateGist() {
     return fetch(GITHUB_API + "/gists?per_page=100", { headers: ghHeaders() }).then(function (res) {
       if (res.status === 401) return Promise.reject({ code: "bad_token" });
-      if (!res.ok) return Promise.reject({ code: "http_error" });
+      if (!res.ok) return httpError("list", res);
       return res.json();
     }).then(function (list) {
       var found = list.find(function (g) { return g.files && g.files[GIST_FILENAME]; });
@@ -1767,7 +1774,7 @@
       return fetch(GITHUB_API + "/gists", { method: "POST", headers: ghHeaders(), body: JSON.stringify(body) })
         .then(function (res) {
           if (res.status === 401) return Promise.reject({ code: "bad_token" });
-          if (!res.ok) return Promise.reject({ code: "http_error" });
+          if (!res.ok) return httpError("create", res);
           return res.json();
         })
         .then(function (g) { setCachedGistId(g.id); return g.id; });
@@ -1913,7 +1920,7 @@
   function pullAndMerge(gistId) {
     return fetch(GITHUB_API + "/gists/" + gistId, { headers: ghHeaders() }).then(function (res) {
       if (res.status === 401) return Promise.reject({ code: "bad_token" });
-      if (!res.ok) return Promise.reject({ code: "http_error" });
+      if (!res.ok) return httpError("read", res);
       return res.json();
     }).then(function (gist) {
       var file = gist.files && gist.files[GIST_FILENAME];
@@ -1921,7 +1928,7 @@
       // past about 1 MB the API cuts the content off; the whole file is at raw_url
       if (!file.truncated) return file.content;
       return fetch(file.raw_url).then(function (res) {
-        if (!res.ok) return Promise.reject({ code: "http_error" });
+        if (!res.ok) return httpError("read file", res);
         return res.text();
       });
     }).then(function (content) {
@@ -1952,7 +1959,7 @@
       });
     }).then(function (res) {
       if (res.status === 401) return Promise.reject({ code: "bad_token" });
-      if (!res.ok) return Promise.reject({ code: "http_error" });
+      if (!res.ok) return httpError("save", res);
       flushing = false;
       retryCount = 0;
       // something changed while this save was on its way
@@ -1967,6 +1974,8 @@
   function syncFailed(err) {
     pendingSync = true;
     if (err && err.code === "bad_token") { setSyncStatus("badtoken"); return; }
+    // no detail = the request never got an answer (offline, blocked) or a bug
+    syncErrorText = (err && err.detail) || String((err && err.message) || err);
     setSyncStatus("error");
     clearTimeout(flushTimer);
     flushTimer = setTimeout(flushToRemote, RETRY_DELAYS_MS[Math.min(retryCount++, RETRY_DELAYS_MS.length - 1)]);
