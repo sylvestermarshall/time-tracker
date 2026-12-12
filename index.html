@@ -390,6 +390,19 @@
   .sb-tool svg { width: 1.2rem; height: 1.2rem; }
   .sb-tool-gap { grid-column: 1; }
   .sb-tool-routine { grid-column: 2; }
+  .sb-tool-ico { position: relative; display: inline-flex; }
+  .sb-badge {
+    min-width: 1.05rem; height: 1.05rem; padding: 0 0.3rem; border-radius: 999px; background: var(--accent); color: #fff;
+    font-size: 0.68rem; font-weight: 700; line-height: 1.05rem; text-align: center;
+  }
+  .sb-tool-ico .sb-badge { position: absolute; top: -0.45rem; right: -0.8rem; }
+  .side-badge { margin-left: auto; }
+  .sbs-label { margin: 0.9rem 0 0.4rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+  .sbs-box { background: var(--field); border-radius: var(--radius-card); padding: 0.4rem 0.9rem 0.8rem; margin-bottom: 0.6rem; }
+  .sbs-box .sbr-line:last-of-type { border-bottom: 0; }
+  .sbs-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+  .sbs-pick { display: flex; align-items: center; gap: 0.8rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line-soft); cursor: pointer; }
+  .sbs-pick input { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; accent-color: var(--accent); }
   .sb-tool-undo { grid-column: 3; }
   .sb-tool:active:not(:disabled) { background: var(--accent-soft); color: var(--ink); }
   @media (hover: hover) { .sb-tool:hover:not(:disabled) { background: var(--accent-soft); color: var(--ink); } }
@@ -968,7 +981,7 @@
     <div class="side-divider"></div>
     <div class="side-label">Day actions</div>
     <button type="button" class="side-btn" data-for="sbGapBtn"><i data-lucide="history"></i>Not recorded</button>
-    <button type="button" class="side-btn" data-for="sbRoutineBtn"><i data-lucide="refresh-cw"></i>Add routine</button>
+    <button type="button" class="side-btn" data-for="sbSavedBtn"><i data-lucide="bookmark"></i>Saved<span class="sb-badge side-badge" id="sideBadge" hidden></span></button>
     <button type="button" class="side-btn" data-for="sbUndoBtn"><i data-lucide="undo-2"></i>Undo</button>
   </div>
 </nav>
@@ -1266,6 +1279,9 @@
       // which saved tasks are offered while typing: name -> {on, at}. Off unless
       // switched on in Categories. Newest change per task wins in a merge
       suggest: {},
+      // tasks set aside during the day (shown in Saved): id -> {task, category,
+      // mins, o, at, gone, day}. Only today's are shown; older ones are dropped
+      aside: {},
       // saved routines: id -> {name, tasks: [{task, category, mins}], o, at, gone}.
       // mins 0 = use the task's default duration. Newest change per routine wins
       routines: {},
@@ -1581,6 +1597,15 @@
       if (k && v) suggest[k] = { on: !!v.on, at: String(v.at || "") };
     });
 
+    var aside = {};
+    var asideCutoff = dateKey(new Date(Date.now() - 3 * 86400000));
+    Object.keys(raw.aside && typeof raw.aside === "object" ? raw.aside : {}).forEach(function (k) {
+      var a = raw.aside[k];
+      if (!a || typeof a !== "object" || !a.task || String(a.day || "") < asideCutoff) return;
+      aside[k] = { task: String(a.task), category: String(a.category || ""), mins: Math.max(0, Math.round(+a.mins) || 0),
+        o: +a.o || 0, at: String(a.at || ""), gone: !!a.gone, day: String(a.day || "") };
+    });
+
     var routines = {};
     Object.keys(raw.routines && typeof raw.routines === "object" ? raw.routines : {}).forEach(function (k) {
       var r = raw.routines[k];
@@ -1596,7 +1621,7 @@
       entries: entries, categories: Object.keys(catSet).sort(),
       goals: goals, goalKinds: goalKinds, taskGoals: taskGoals, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips, routines: routines, suggest: suggest,
+      chips: chips, routines: routines, suggest: suggest, aside: aside,
       deletedIds: deletedIds,
       deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
@@ -1661,6 +1686,8 @@
 
     var routines = Object.assign({}, a.routines);
     Object.keys(b.routines || {}).forEach(function (k) { if (!routines[k] || b.routines[k].at > routines[k].at) routines[k] = b.routines[k]; });
+    var aside = Object.assign({}, a.aside);
+    Object.keys(b.aside || {}).forEach(function (k) { if (!aside[k] || b.aside[k].at > aside[k].at) aside[k] = b.aside[k]; });
     var suggest = Object.assign({}, a.suggest);
     Object.keys(b.suggest || {}).forEach(function (k) { if (!suggest[k] || b.suggest[k].at > suggest[k].at) suggest[k] = b.suggest[k]; });
     var chips = Object.assign({}, a.chips);
@@ -1695,7 +1722,7 @@
       taskDefaultDur: Object.assign({}, a.taskDefaultDur, b.taskDefaultDur),
       taskCatalog: mergeTaskCatalog(a.taskCatalog, b.taskCatalog, a.taskCatalogUpdatedAt, b.taskCatalogUpdatedAt),
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips, suggest: suggest,
+      chips: chips, suggest: suggest, aside: aside,
       deletedIds: deletedIds, deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
@@ -1803,10 +1830,13 @@
     var postById = {}, preById = {};
     post.entries.forEach(function (e) { postById[e.id] = e; });
     pre.entries.forEach(function (e) { preById[e.id] = e; });
+    var asideRestore = {}, asideRemove = [];
+    Object.keys(pre.aside).forEach(function (k) { if (JSON.stringify(pre.aside[k]) !== JSON.stringify(post.aside[k])) asideRestore[k] = pre.aside[k]; });
+    Object.keys(post.aside).forEach(function (k) { if (!pre.aside[k]) asideRemove.push(k); });
     var restore = pre.entries.filter(function (e) { return postById[e.id] !== e; });
     var remove = post.entries.filter(function (e) { return !preById[e.id]; }).map(function (e) { return e.id; });
-    if (!Object.keys(days).length && !restore.length && !remove.length) return null;
-    return { days: days, restore: restore, remove: remove };
+    if (!Object.keys(days).length && !restore.length && !remove.length && !Object.keys(asideRestore).length && !asideRemove.length) return null;
+    return { days: days, restore: restore, remove: remove, aside: { restore: asideRestore, remove: asideRemove } };
   }
   function undoScheduleBeta() {
     var step = scheduleBetaUndoStack.pop();
@@ -1820,6 +1850,11 @@
           // fresh stamps so the per-position merge keeps the restored rows
           s.scheduleBetaByDate[k] = step.days[k].map(function (r) { return Object.assign({}, r, { updatedAt: now }); });
         });
+        if (step.aside) {
+          s.aside = Object.assign({}, s.aside);
+          Object.keys(step.aside.restore).forEach(function (k) { s.aside[k] = Object.assign({}, step.aside.restore[k], { at: now }); });
+          step.aside.remove.forEach(function (k) { if (s.aside[k]) s.aside[k] = Object.assign({}, s.aside[k], { gone: true, at: now }); });
+        }
         var ids = {};
         step.restore.forEach(function (e) { ids[e.id] = e; });
         s.deletedIds = Object.assign({}, s.deletedIds);
@@ -1882,11 +1917,11 @@
   }
   function queueMutation(mutateFn) {
     var sbPre = (route === "schedulebeta" && !scheduleBetaUndoing)
-      ? { byDate: state.scheduleBetaByDate, entries: state.entries.slice() } : null;
+      ? { byDate: state.scheduleBetaByDate, entries: state.entries.slice(), aside: state.aside } : null;
     state = mutateFn(state);
     state = normalizeState(state);
     if (sbPre) {
-      var diff = sbUndoDiff(sbPre, { byDate: state.scheduleBetaByDate, entries: state.entries });
+      var diff = sbUndoDiff(sbPre, { byDate: state.scheduleBetaByDate, entries: state.entries, aside: state.aside });
       if (diff) {
         scheduleBetaUndoStack.push(diff);
         if (scheduleBetaUndoStack.length > SB_UNDO_MAX) scheduleBetaUndoStack.shift();
@@ -2827,22 +2862,27 @@
         "Chips are only the ones you make: <b>+ Add</b> creates one. Press and hold a chip to delete it (<b>×</b>) or drag it into order."
       ]) +
       sec("house", "Home — your daily planner", [
-        "On a computer, a <b>sidebar</b> holds the pages, and <b>Not recorded</b>, <b>Add routine</b> and <b>Undo</b> sit there under <b>Day actions</b>. On a phone they are in a row under your tasks.",
+        "On a computer, a <b>sidebar</b> holds the pages, and <b>Not recorded</b>, <b>Saved</b> and <b>Undo</b> sit there under <b>Day actions</b>. On a phone they are in a row under your tasks.",
         "<b>Done</b>: tap the circle on a task. This logs it with the time it actually took; tap again to undo the log. The 3 latest completed tasks stay in view, and <b>Show earlier tasks</b> brings back older ones.",
         "<b>Swipe right</b> on a task when you finish it: it is marked done ending right now, so the next task starts now and the ones after it move too. (Tapping the circle only ticks it and changes no times.)",
         "<b>Swipe left</b> on a task to delete it. <b>Undo</b> brings it back. On a computer, drag the card sideways with the mouse.",
         "<b>Edit</b>: tap a task to open it in the same sheet as standard add. Changing its start time shifts the later tasks by the same amount.",
         "<b>Plan → Actual</b>: a duration shown as <i>old → new</i> means the real gap differs from the plan. Double-tap it to reset the plan.",
         "<b>Reorder</b>: drag a task card (on a phone, press and hold first). Times are re-chained.",
-        "<b>⋯ menu</b>: <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one, without pushing anything) and <b>Delete</b>.",
+        "<b>⋯ menu</b>: <b>Set aside this + N after</b> (moves this unfinished task and every one after it into Saved, see below), <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one, without pushing anything) and <b>Delete</b>.",
         "<b>Insert task</b> asks for a duration: 5m, 10m, 15m, <b>Till now</b> (from the start time to the current time) or your own minutes.",
         "<b>Later</b>: tasks with no time, listed under the timed ones. Tap one and give it a time to move it into place.",
         "<b>Sleep</b>: a task in the category “Sleep” carries past midnight, and the whole night counts on the day you wake up.",
         "Use the arrows or the date picker for other days. Each day has its own list."
       ]) +
+      sec("bookmark", "Saved: set-aside tasks and routines", [
+        "<b>Saved</b> (under the tasks) holds two things: tasks you set aside, and your routines.",
+        "<b>Set aside</b>: when the plan changes and you will do something else first, open a task\u2019s ⋯ menu and tap <b>Set aside this + N after</b>. That task and all unfinished ones after it leave the day (order, categories and lengths kept) and wait in Saved. Add whatever you actually do now. A number on the Saved icon shows how many are waiting.",
+        "<b>Bring back all</b> asks for a start time and puts them back one after another (a task with no length gets 15 minutes). <b>Choose…</b> brings back only the ones you tick. <b>Clear</b> throws them away. Anything still set aside at midnight is removed. Undo works on setting aside too."
+      ]) +
       sec("repeat", "Routines", [
         "A routine is a saved set of tasks in a fixed order with durations, such as Weekday, Weekend or Evening. Build them in <b>Menu → Routines</b>.",
-        "<b>Start routine</b> (empty day) or <b>Routine</b> (under the tasks): pick one, type the start time, and all its tasks are added, timed one after another.",
+        "<b>Start routine</b> (empty day) or <b>Saved → Routines</b>: pick one, type the start time, and all its tasks are added, timed one after another.",
         "If it runs into unfinished tasks, they are pushed later. Editing the day afterwards doesn't change the saved routine."
       ]) +
       sec("history", "Not recorded", [
@@ -2889,6 +2929,45 @@
       });
       // the button holds an icon too, so swap only its label span
       copyText(lines.join("\n"), btn.querySelector("span"));
+    });
+  }
+
+  // ---------- set aside (shown in Saved) ----------
+  function asideList() {
+    var today = todayKey();
+    return Object.keys(state.aside)
+      .filter(function (id) { return !state.aside[id].gone && state.aside[id].day === today; })
+      .sort(function (a, b) { return state.aside[a].o - state.aside[b].o; })
+      .map(function (id) { return Object.assign({ id: id }, state.aside[id]); });
+  }
+  function putAside(s, id, patch) {
+    s.aside = Object.assign({}, s.aside);
+    s.aside[id] = Object.assign({ task: "", category: "", mins: 0, o: Date.now(), gone: false, day: todayKey() }, s.aside[id], patch, { at: new Date().toISOString() });
+  }
+  // "Set aside this + the ones after it": every unfinished task from idx on
+  // leaves the day (order and length kept, start times dropped) and waits in Saved
+  function setAsideFrom(idx) {
+    var dayK = scheduleBetaViewDate, now = new Date().toISOString(), count = 0;
+    queueMutation(function (s) {
+      var rows = scheduleBetaRows(s, dayK), kept = [], o = Date.now();
+      rows.forEach(function (r, i) {
+        if (i >= idx && r.text && r.done !== "yes") {
+          var mins = scheduleLiveDurationMin(rows, i) || r.plannedMin || s.taskDefaultDur[taskKey(r.category || "", r.text)] || 0;
+          putAside(s, uid(), { task: r.text, category: r.category || "", mins: mins, o: o + count, day: todayKey() });
+          count++;
+        } else kept.push(i >= idx ? Object.assign({}, r, { updatedAt: now }) : r);
+      });
+      for (var b = 0; b < count; b++) kept.push(blankScheduleBetaRow());
+      setScheduleBetaRows(s, dayK, kept);
+      syncScheduleBetaLoggedEntries(s, dayK);
+      return s;
+    });
+    if (count) showSbToast(count + (count === 1 ? " task" : " tasks") + " set aside");
+  }
+  function clearAside() {
+    queueMutation(function (s) {
+      asideList().forEach(function (a) { putAside(s, a.id, { gone: true }); });
+      return s;
     });
   }
 
@@ -3081,6 +3160,7 @@
     var dayK = scheduleBetaViewDate;
     var now = new Date().toISOString();
     queueMutation(function (s) {
+      (routine.asideIds || []).forEach(function (id) { putAside(s, id, { gone: true }); });
       var rows = scheduleBetaRows(s, dayK);
       var timed = rows.filter(function (r) { return r.time; });
       var others = rows.filter(function (r) { return !r.time; });
@@ -3133,11 +3213,34 @@
       closeQuickAdd(true); // the insert re-renders, which settles the history entry
       insertRoutine(chosen, t);
     };
+    var lenOf = function (item) { return item.mins ? fmtMins(item.mins) : "15m"; };
     var showList = function () {
-      sheet.innerHTML = head("Start routine") + routineList().map(function (r) {
-        return '<button type="button" class="sbr-pick" data-id="' + escapeHtml(r.id) + '"><b>' + escapeHtml(r.name) + "</b><span>" + escapeHtml(routineSummary(r)) + "</span></button>";
-      }).join("") + '<button type="button" class="btn btn-ghost btn-small sbr-manage">Edit routines</button>';
+      var aside = asideList(), routines = routineList();
+      sheet.innerHTML = head("Saved") +
+        (aside.length ? '<div class="sbs-label">Set aside \u00b7 ' + aside.length + (aside.length === 1 ? " task" : " tasks") + "</div>" +
+          '<div class="sbs-box">' + aside.map(function (a) {
+            return '<div class="sbr-line"><span class="sbr-what">' + escapeHtml(a.task) + '</span><span class="sbr-len">' + lenOf(a) + "</span></div>";
+          }).join("") +
+          '<div class="sbs-actions"><button type="button" class="btn btn-primary btn-small sbs-all">Bring back all</button>' +
+          '<button type="button" class="btn btn-ghost btn-small sbs-choose">Choose\u2026</button>' +
+          '<button type="button" class="btn btn-ghost btn-small sbs-clear">Clear</button></div></div>' : "") +
+        (routines.length ? '<div class="sbs-label">Routines</div>' + routines.map(function (r) {
+          return '<button type="button" class="sbr-pick" data-id="' + escapeHtml(r.id) + '"><b>' + escapeHtml(r.name) + "</b><span>" + escapeHtml(routineSummary(r)) + "</span></button>";
+        }).join("") : "") +
+        '<button type="button" class="btn btn-ghost btn-small sbr-manage">Edit routines</button>';
       if (window.lucide) lucide.createIcons();
+    };
+    var bringBack = function (items) {
+      // no length saved for a task: 15 minutes, shown in the preview and easy to change later
+      chosen = { name: "Bring back", asideIds: items.map(function (a) { return a.id; }),
+        tasks: items.map(function (a) { return { task: a.task, category: a.category, mins: a.mins || 15 }; }) };
+      showTime();
+    };
+    var showChoose = function () {
+      sheet.innerHTML = head("Bring back") + asideList().map(function (a) {
+        return '<label class="sbs-pick"><input type="checkbox" class="sbs-tick" data-id="' + escapeHtml(a.id) + '" checked>' +
+          '<span class="sbr-what">' + escapeHtml(a.task) + '</span><span class="sbr-len">' + lenOf(a) + "</span></label>";
+      }).join("") + '<div class="form-actions"><button type="button" class="btn btn-primary sbs-next">Continue</button></div>';
     };
     var showTime = function () {
       sheet.innerHTML = head(chosen.name) +
@@ -3157,11 +3260,26 @@
         if (timeEl.value.replace(/\D/g, "").length === 4 && normTime(timeEl.value)) timeEl.blur();
       });
       timeEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
+      // set-aside tasks usually come back right away
+      if (chosen.asideIds) timeEl.value = newTaskTimeSuggestion().time || nowHHMM();
       preview();
       timeEl.focus();
     };
     el.addEventListener("click", function (ev) {
       if (ev.target.closest(".sbr-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
+      if (ev.target.closest(".sbs-all")) { bringBack(asideList()); return; }
+      if (ev.target.closest(".sbs-choose")) { showChoose(); return; }
+      if (ev.target.closest(".sbs-clear")) {
+        if (confirm("Clear the tasks set aside? This can\u2019t be undone after you close this.")) { closeQuickAdd(); clearAside(); }
+        return;
+      }
+      if (ev.target.closest(".sbs-next")) {
+        var ticked = {};
+        sheet.querySelectorAll(".sbs-tick:checked").forEach(function (c) { ticked[c.dataset.id] = true; });
+        var picked = asideList().filter(function (a) { return ticked[a.id]; });
+        if (picked.length) bringBack(picked);
+        return;
+      }
       if (ev.target.closest(".sbr-manage")) { closeQuickAdd(true); sbHistPushed = false; goToRoutines(); return; }
       var pick = ev.target.closest(".sbr-pick");
       if (pick) {
@@ -4073,6 +4191,10 @@
                 '<button type="button" class="schedule-icon-btn sb-more-btn" data-act="schedulebeta-more" data-idx="' + i + '" ' +
                   'aria-label="More options for row ' + (i + 1) + '" aria-expanded="' + (scheduleBetaMenuIdx === i) + '" title="More"><i data-lucide="ellipsis"></i></button>' +
                 (scheduleBetaMenuIdx === i ? '<div class="sb-more-menu" role="menu">' +
+                  (row.done !== "yes" && row.text ? '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-set-aside" data-idx="' + i + '">' + (function () {
+                    var n = rows.slice(i).filter(function (r) { return r.text && r.done !== "yes"; }).length;
+                    return n > 1 ? "Set aside this + " + (n - 1) + " after" : "Set aside";
+                  })() + "</button>" : "") +
                   (row.done !== "yes" ? '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-push-tomorrow" data-idx="' + i + '">Push to tomorrow</button>' : "") +
                   (untimed ? "" : '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert" data-idx="' + i + '">Insert task after</button>') +
                   (!untimed && rows[i + 1] && rows[i + 1].time ?
@@ -4103,6 +4225,7 @@
     rows.some(function (r, i) { if (!r.time && !r.text) { blankIdx = i; return true; } return false; });
     var dayEmpty = !rows.some(function (r) { return r.time || r.text; });
     var hasRoutines = routineList().length > 0;
+    var asideCount = asideList().length;
     box.innerHTML =
       '<div class="sb-daynav">' +
         '<button type="button" class="iconbtn" id="sbDayPrev" aria-label="Previous day"><i data-lucide="chevron-left"></i></button>' +
@@ -4117,7 +4240,7 @@
         '<i data-lucide="' + (scheduleBetaShowDone ? "chevron-up" : "chevron-down") + '"></i>' +
         (scheduleBetaShowDone ? "Hide older completed tasks" : "Show earlier tasks · " + olderCount + " completed") + "</button>" : "") +
       sbSleepCardsHtml(dayK) +
-      (dayEmpty ? '<button type="button" class="sb-routine-card" id="sbRoutineBtn"><i data-lucide="repeat"></i><span><b>' +
+      (dayEmpty ? '<button type="button" class="sb-routine-card" id="sbRoutineCard"><i data-lucide="repeat"></i><span><b>' +
         (hasRoutines ? "Start routine" : "Set up a routine") + "</b><small>" +
         (hasRoutines ? "Fill the day with your usual tasks" : "The tasks you do every day, added in one go") + "</small></span></button>" : "") +
       (scheduleBetaInsertAfter === -2 ? scheduleBetaInsertFormHtml(-1) : "") +
@@ -4132,8 +4255,8 @@
       // that doesn't apply leaves its place empty instead of moving the others
       '<div class="sb-toolbar">' +
         (dayK === todayKey() ? '<button type="button" class="sb-tool sb-tool-gap" id="sbGapBtn"><i data-lucide="history"></i>Not recorded</button>' : "") +
-        // an empty day already offers the big routine card above
-        (dayEmpty ? "" : '<button type="button" class="sb-tool sb-tool-routine" id="sbRoutineBtn"><i data-lucide="refresh-cw"></i>Routine</button>') +
+        '<button type="button" class="sb-tool sb-tool-routine" id="sbSavedBtn"><span class="sb-tool-ico"><i data-lucide="bookmark"></i>' +
+          (asideCount ? '<span class="sb-badge">' + asideCount + "</span>" : "") + "</span>Saved</button>" +
         '<button type="button" class="sb-tool sb-tool-undo" id="sbUndoBtn"' +
           (scheduleBetaUndoStack.length ? "" : " disabled") + ' title="Undo the last change (up to ' + SB_UNDO_MAX + ' steps)">' +
           '<i data-lucide="undo-2"></i>Undo</button>' +
@@ -5656,8 +5779,8 @@
       if (openMenu) openMenu.remove();
     }
     if (ev.target.closest("#sbUndoBtn")) { undoScheduleBeta(); return; }
-    if (ev.target.closest("#sbRoutineBtn")) {
-      if (routineList().length) openRoutineSheet(); else goToRoutines();
+    if (ev.target.closest("#sbSavedBtn, #sbRoutineCard")) {
+      if (routineList().length || asideList().length) openRoutineSheet(); else goToRoutines();
       return;
     }
     if (ev.target.closest("#sbDayPrev")) {
@@ -5692,6 +5815,8 @@
       render();
       return;
     }
+    var setAsideBtn = ev.target.closest('[data-act="schedulebeta-set-aside"]');
+    if (setAsideBtn) { setAsideFrom(+setAsideBtn.dataset.idx); return; }
     var pushTomorrowBtn = ev.target.closest('[data-act="schedulebeta-push-tomorrow"]');
     if (pushTomorrowBtn) { pushScheduleBetaRowToTomorrow(+pushTomorrowBtn.dataset.idx); return; }
     var doneYesBtn = ev.target.closest('[data-act="schedulebeta-done-yes"]');
@@ -6046,6 +6171,9 @@
       var twin = document.getElementById(btn.dataset.for);
       btn.disabled = !twin || twin.disabled;
     });
+    var badge = document.getElementById("sideBadge"), n = asideList().length;
+    badge.hidden = !n;
+    badge.textContent = n;
   }
 
   function updateTabbar() {
