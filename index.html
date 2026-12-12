@@ -3843,23 +3843,9 @@
       var nt = text.trim(), nc = category.trim();
       var wasBlank = fromSheet && !before3.text && !before3.time;
       var topBefore = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
-      // giving a task a start time that's already taken: it goes in first and
-      // pushes that task (and what follows) down by its duration
-      var rows3 = scheduleBetaRows(state, scheduleBetaViewDate), taken = -1;
-      if (t3 && wasUntimed) rows3.some(function (r, i) { if (i !== idx3 && r.time === t3) { taken = i; return true; } return false; });
-      if (taken >= 0) {
-        var dropLater = before3.text ? idx3 : null;
-        var dd3 = state.taskDefaultDur[taskKey(nc, nt)];
-        if (dd3) insertScheduleBetaTask(taken - 1, t3, dd3, nt, nc, dropLater);
-        else {
-          // no known duration: ask for it in the insert sheet, already filled in
-          scheduleBetaInsertDraft = { time: t3, text: nt, category: nc, drop: dropLater };
-          scheduleBetaInsertEat = false;
-          scheduleBetaInsertAfter = taken > 0 ? taken - 1 : -2; // -2 = before the first task
-          render();
-          return;
-        }
-      } else saveScheduleBetaRow(idx3, t3, text, category);
+      // a start time another task already has (done in under a minute): the new
+      // task simply goes after it, and that one lasts 0 minutes
+      saveScheduleBetaRow(idx3, t3, text, category);
       var topAfter = scheduleBetaUndoStack[scheduleBetaUndoStack.length - 1];
       if (wasBlank && topAfter && topAfter !== topBefore) {
         showTaskAddedToast({ time: t3, text: text, category: category }, scheduleBetaViewDate, topAfter);
@@ -4797,7 +4783,8 @@
   function saveScheduleBetaRow(idx, t, text, category) {
     var dayK = scheduleBetaViewDate;
     var before = (scheduleBetaRows(state, dayK)[idx] || {}).time || "";
-    if (t !== before && !confirmNoSameTimeNeighbour(scheduleBetaRows(state, dayK), idx, t, !before)) return;
+    // changing a timed task onto another's minute is still a slip; giving a new or Later task a time is not
+    if (before && t !== before && !confirmNoSameTimeNeighbour(scheduleBetaRows(state, dayK), idx, t, false)) return;
     var now = new Date().toISOString();
     queueMutation(function (s) {
       var rows = scheduleBetaRows(s, dayK).slice();
