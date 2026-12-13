@@ -4387,7 +4387,7 @@
       var barColor = x.uncat ? "var(--ink-faint)" : catColor(x.cat);
       var pctSpent = x.spent / scale * 100;
       // goal / limit sits to the left of the time; the time stays on the shared right edge
-      var nums = (x.goal ? '<span class="ov-target">' + fmtMins(x.goal) + (x.kind === "limit" ? " L" : " G") + "</span>" : "") +
+      var nums = (x.goal ? '<span class="ov-target">' + fmtMins(x.goal) + (x.kind === "limit" ? " limit" : " goal") + "</span>" : "") +
         '<span class="ov-dur">' + fmtMins(x.spent) + "</span>";
       return '<div class="ov-row" data-cat="' + escapeHtml(x.cat) + '">' +
         '<div class="ov-row-head">' +
