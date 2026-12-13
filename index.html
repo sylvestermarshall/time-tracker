@@ -30,6 +30,7 @@
     --radius-card: 8px;
     --radius-pill: 8px;
     --radius-control: 8px;
+    --pulse-today: #f0b232; /* "Today" line in the Day comparison charts */
     /* compare-page chart series (identify a date, not a category) */
     --compare-a: #3987e5;
     --compare-b: #d95926;
@@ -459,7 +460,7 @@
     background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--shadow-soft);
     padding: 0.9rem 1rem; border: 1px solid var(--line-soft);
   }
-  .wp-title { font-weight: 700; margin-bottom: 0.1rem; }
+  .wp-title { font-weight: 700; margin-bottom: 0.6rem; }
   .ov-pulse-head { display: flex; align-items: center; justify-content: space-between; margin: 1.1rem 0 0.4rem; }
   .ov-pulse-head .ov-section-label { margin: 0; }
   .ov-pulse-head .sb-more-menu { left: auto; right: 0; }
@@ -2320,9 +2321,9 @@
     var steps = 48, ts = [];
     for (var i = 0; i <= steps; i++) ts.push(x0 + (Math.min(nowMin, x1) - x0) * i / steps);
     var lines = [
-      { cls: "avg", color: "var(--compare-a)", dash: "5,3", f: avgAt },
-      { cls: "yest", color: "var(--compare-b)", dash: "", f: function (t) { return seriesValueAt(ySeries, t); } },
-      { cls: "today", color: "var(--accent)", dash: "", f: function (t) { return seriesValueAt(tSeries, t); } }
+      { cls: "avg", color: "var(--ink-faint)", dash: "5,3", f: avgAt },
+      { cls: "yest", color: "var(--ink-faint)", dash: "", f: function (t) { return seriesValueAt(ySeries, t); } },
+      { cls: "today", color: "var(--pulse-today)", dash: "", f: function (t) { return seriesValueAt(tSeries, t); } }
     ];
     var vals = lines.map(function (ln) { return ts.map(function (t) { return ln.f(t); }); });
     var niceMax = niceMaxMinutes(Math.max(30, Math.max.apply(null, [].concat.apply([], vals))));
@@ -2352,15 +2353,13 @@
       return '<div class="wp-stat"><span class="swatch" style="border-color:' + color + (dash ? ";border-top-style:dashed" : "") + '"></span>' +
         label + "<b>" + (Math.round(v) > 0 ? fmtMins(Math.round(v)) : "-") + "</b></div>";
     }
-    var clock = pad(nowD.getHours()) + ":" + pad(nowD.getMinutes());
     // nothing done in this category yet today: no chart (earlier days only matter for comparing)
     if (Math.round(tNow) <= 0) return "";
-    return '<div class="wp-title">' + escapeHtml(CAT) + ' so far</div>' +
-      '<div class="wp-sub">Up to ' + clock + ", same time each day. Days under 1h are skipped.</div>" +
+    return '<div class="wp-title">' + escapeHtml(CAT) + '</div>' +
       '<div class="wp-stats">' +
-        stat("var(--accent)", false, "Today", tNow) +
-        stat("var(--compare-b)", false, "Last logged · " + yLabel, yNow) +
-        stat("var(--compare-a)", true, "Avg of " + wk.length + " earlier days", aNow) +
+        stat("var(--pulse-today)", false, "Today", tNow) +
+        stat("var(--ink-faint)", false, "Last", yNow) +
+        stat("var(--ink-faint)", true, "Avg", aNow) +
       "</div>" + svg;
   }
 
@@ -2868,7 +2867,7 @@
       sec("bar-chart-2", "Overview", [
         "How much time each category took on a day, with your goals alongside.",
         "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
-        "<b>Day comparison</b> shows a chart for the categories you pick (Work, Upskilling, Venture and Career to start), but only for the ones you have spent time on today, comparing today with your last logged day and recent average. The ⋯ next to its heading has <b>Arrange</b> and <b>Categories</b>. Arrange: drag the charts up or down to set their order. <b>Categories</b> lets you switch a chart on or off for any category.",
+        "<b>Day comparison</b> shows a chart for the categories you pick (Work, Upskilling, Venture and Career to start), but only for the ones you have spent time on today, comparing today with your last logged day and recent average. Each chart compares <b>Today</b> (yellow) with <b>Last</b> (the latest earlier day with at least an hour in that category, solid grey) and <b>Avg</b> (the average of up to 7 such earlier weekdays, dotted grey), all up to the same time of day. Days with under an hour are skipped, not counted as zero. The ⋯ next to its heading has <b>Arrange</b> and <b>Categories</b>. Arrange: drag the charts up or down to set their order. <b>Categories</b> lets you switch a chart on or off for any category.",
         "<b>Copy report</b> and <b>Download CSV</b> export the day."
       ]) +
       sec("brain", "ABC", [
