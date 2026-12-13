@@ -3216,7 +3216,7 @@
         "<b>Edit</b>: tap a task to open it in the same sheet as standard add. Changing its start time shifts the later tasks by the same amount.",
         "<b>Plan → Actual</b>: a duration shown as <i>old → new</i> means the real gap differs from the plan. Double-tap it to reset the plan.",
         "<b>Reorder</b>: drag a task card (on a phone, press and hold first). Times are re-chained.",
-        "<b>⋯ menu</b>: <b>Set aside this + N after</b> (moves this unfinished task and every one after it into Saved, see below), <b>Push to tomorrow</b>, <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one, without pushing anything) and <b>Delete</b>.",
+        "<b>⋯ menu</b>: <b>Set aside this + N after</b> (moves this unfinished task and every one after it into Saved, see below), <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one, without pushing anything) and <b>Delete</b>.",
         "<b>Insert task</b> asks for a duration: 5m, 10m, 15m, <b>Till now</b> (from the start time to the current time) or your own minutes.",
         "<b>Later</b>: tasks with no time, listed under the timed ones. Tap one and give it a time to move it into place.",
         "<b>Sleep</b>: a task in the category “Sleep” carries past midnight, and the whole night counts on the day you wake up.",
@@ -4692,10 +4692,6 @@
     for (var i = 0; i < rows.length; i++) if (rows[i].time && rows[i].text && rows[i].done !== "yes") return i;
     return -1;
   }
-  function cbtEntryCount(task) {
-    var t = (task || "").trim().toLowerCase();
-    return t ? state.cbtEntries.filter(function (e) { return e.situation.toLowerCase() === t; }).length : 0;
-  }
   function toggleCbtReminder(idx) {
     var dayK = scheduleBetaViewDate, now = new Date().toISOString();
     queueMutation(function (s) {
@@ -5159,10 +5155,8 @@
                     var n = rows.slice(i).filter(function (r) { return r.text && r.done !== "yes"; }).length;
                     return n > 1 ? "Set aside this + " + (n - 1) + " after" : "Set aside";
                   })() + "</button>" : "") +
-                  (row.done !== "yes" ? '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-push-tomorrow" data-idx="' + i + '">Push to tomorrow</button>' : "") +
                   (row.text && (cbtMatches(row.text) || row.cbt) ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-log-menu" data-idx="' + i + '">Log CBT</button>' : "") +
-                  (row.text && cbtEntryCount(row.text) ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-view" data-idx="' + i + '">View CBT entries (' + cbtEntryCount(row.text) + ")</button>" : "") +
-                  (row.done !== "yes" && row.text ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-reminder" data-idx="' + i + '">' + (row.cbt ? "Remove CBT reminder" : "Set CBT reminder") + "</button>" : "") +
+                  (row.done !== "yes" && row.text && !cbtMatches(row.text) ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-reminder" data-idx="' + i + '">' + (row.cbt ? "Remove CBT reminder" : "Set CBT reminder") + "</button>" : "") +
                   (untimed ? "" : '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert" data-idx="' + i + '">Insert task after</button>') +
                   (!untimed && rows[i + 1] && rows[i + 1].time ?
                     '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert-eat" data-idx="' + i + '">Split next task</button>' : "") +
@@ -5872,44 +5866,6 @@
         s.deletedIds[removedEntryId] = now;
       }
       syncScheduleBetaLoggedEntries(s, dayK);
-      return s;
-    });
-  }
-  // the row at idx hasn't been done — carry it into tomorrow's plan:
-  // closes today's gap the same way delete does, then
-  // drops the task (text + category only; time/Plan/done reset — tomorrow's
-  // timeline is its own, not an assumption this slot is still free) into the
-  // first open slot on tomorrow's list, growing it if it's already full
-  function pushScheduleBetaRowToTomorrow(idx) {
-    var dayK = scheduleBetaViewDate;
-    var nextDayK = scheduleBetaTomorrowKey(dayK);
-    var now = new Date().toISOString();
-    queueMutation(function (s) {
-      var rows = scheduleBetaRows(s, dayK).slice();
-      var row = rows[idx];
-      if (!row || row.done === "yes") return s;
-      var gap = scheduleLiveDurationMin(rows, idx) || 0;
-      for (var p = idx; p < rows.length - 1; p++) rows[p] = rows[p + 1];
-      rows[rows.length - 1] = { time: "", text: "", category: "", plannedMin: null, done: "", loggedEntryId: "", updatedAt: now };
-      for (var i = idx; i < rows.length; i++) {
-        var r = rows[i];
-        var tt = (gap && r.time) ? minutesToHHMM(hhmmToMinutes(r.time) - gap) : r.time;
-        rows[i] = Object.assign({}, r, { time: tt, updatedAt: now });
-      }
-      setScheduleBetaRows(s, dayK, rows);
-      syncScheduleBetaLoggedEntries(s, dayK);
-
-      var tomorrowRows = scheduleBetaRows(s, nextDayK).slice();
-      var freeIdx = -1;
-      for (var j = 0; j < tomorrowRows.length; j++) {
-        if (!tomorrowRows[j].time && !tomorrowRows[j].text) { freeIdx = j; break; }
-      }
-      if (freeIdx === -1) { freeIdx = tomorrowRows.length; tomorrowRows.push(blankScheduleBetaRow()); }
-      tomorrowRows[freeIdx] = {
-        time: "", text: row.text, category: row.category,
-        plannedMin: null, done: "", loggedEntryId: "", updatedAt: now
-      };
-      setScheduleBetaRows(s, nextDayK, tomorrowRows);
       return s;
     });
   }
@@ -6889,13 +6845,6 @@
       if (mr && mr.text) openCbtForm({ situation: mr.text, reminder: mr.cbt ? { dayK: scheduleBetaViewDate, token: mr.cbt } : null });
       return;
     }
-    var cbtMenuView = ev.target.closest('[data-act="cbt-view"]');
-    if (cbtMenuView) {
-      var vr = scheduleBetaRows(state, scheduleBetaViewDate)[+cbtMenuView.dataset.idx];
-      scheduleBetaMenuIdx = -1;
-      if (vr && vr.text) { cbtFilter = vr.text.trim(); goToCbt(); }
-      return;
-    }
     var cbtLogBtn = ev.target.closest('[data-act="cbt-log-row"]');
     if (cbtLogBtn) {
       var cbtRow = scheduleBetaRows(state, scheduleBetaViewDate)[+cbtLogBtn.dataset.idx];
@@ -6904,8 +6853,6 @@
     }
     var setAsideBtn = ev.target.closest('[data-act="schedulebeta-set-aside"]');
     if (setAsideBtn) { setAsideFrom(+setAsideBtn.dataset.idx); return; }
-    var pushTomorrowBtn = ev.target.closest('[data-act="schedulebeta-push-tomorrow"]');
-    if (pushTomorrowBtn) { pushScheduleBetaRowToTomorrow(+pushTomorrowBtn.dataset.idx); return; }
     var doneYesBtn = ev.target.closest('[data-act="schedulebeta-done-yes"]');
     if (doneYesBtn) { setScheduleBetaDone(+doneYesBtn.dataset.idx, "yes"); return; }
     var doneNoBtn = ev.target.closest('[data-act="schedulebeta-done-no"]');
