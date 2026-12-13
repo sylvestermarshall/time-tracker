@@ -4692,6 +4692,10 @@
     for (var i = 0; i < rows.length; i++) if (rows[i].time && rows[i].text && rows[i].done !== "yes") return i;
     return -1;
   }
+  function cbtEntryCount(task) {
+    var t = (task || "").trim().toLowerCase();
+    return t ? state.cbtEntries.filter(function (e) { return e.situation.toLowerCase() === t; }).length : 0;
+  }
   function toggleCbtReminder(idx) {
     var dayK = scheduleBetaViewDate, now = new Date().toISOString();
     queueMutation(function (s) {
@@ -4947,7 +4951,7 @@
     var sits = {};
     all.forEach(function (e) { if (e.situation) sits[e.situation.toLowerCase()] = e.situation; });
     var names = Object.keys(sits).map(function (k) { return sits[k]; }).sort(function (a, b) { return a.localeCompare(b); });
-    if (cbtFilter && !sits[cbtFilter.toLowerCase()]) cbtFilter = "";
+    if (cbtFilter) cbtFilter = sits[cbtFilter.toLowerCase()] || "";
     var list = cbtFilter ? all.filter(function (e) { return e.situation.toLowerCase() === cbtFilter.toLowerCase(); }) : all;
     var groups = [], byDay = {};
     list.forEach(function (e) {
@@ -5156,6 +5160,8 @@
                     return n > 1 ? "Set aside this + " + (n - 1) + " after" : "Set aside";
                   })() + "</button>" : "") +
                   (row.done !== "yes" ? '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-push-tomorrow" data-idx="' + i + '">Push to tomorrow</button>' : "") +
+                  (row.text && (cbtMatches(row.text) || row.cbt) ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-log-menu" data-idx="' + i + '">Log CBT</button>' : "") +
+                  (row.text && cbtEntryCount(row.text) ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-view" data-idx="' + i + '">View CBT entries (' + cbtEntryCount(row.text) + ")</button>" : "") +
                   (row.done !== "yes" && row.text ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-reminder" data-idx="' + i + '">' + (row.cbt ? "Remove CBT reminder" : "Set CBT reminder") + "</button>" : "") +
                   (untimed ? "" : '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert" data-idx="' + i + '">Insert task after</button>') +
                   (!untimed && rows[i + 1] && rows[i + 1].time ?
@@ -6876,6 +6882,20 @@
     }
     var cbtRemBtn = ev.target.closest('[data-act="cbt-reminder"]');
     if (cbtRemBtn) { scheduleBetaMenuIdx = -1; toggleCbtReminder(+cbtRemBtn.dataset.idx); return; }
+    var cbtMenuLog = ev.target.closest('[data-act="cbt-log-menu"]');
+    if (cbtMenuLog) {
+      scheduleBetaMenuIdx = -1; render();
+      var mr = scheduleBetaRows(state, scheduleBetaViewDate)[+cbtMenuLog.dataset.idx];
+      if (mr && mr.text) openCbtForm({ situation: mr.text, reminder: mr.cbt ? { dayK: scheduleBetaViewDate, token: mr.cbt } : null });
+      return;
+    }
+    var cbtMenuView = ev.target.closest('[data-act="cbt-view"]');
+    if (cbtMenuView) {
+      var vr = scheduleBetaRows(state, scheduleBetaViewDate)[+cbtMenuView.dataset.idx];
+      scheduleBetaMenuIdx = -1;
+      if (vr && vr.text) { cbtFilter = vr.text.trim(); goToCbt(); }
+      return;
+    }
     var cbtLogBtn = ev.target.closest('[data-act="cbt-log-row"]');
     if (cbtLogBtn) {
       var cbtRow = scheduleBetaRows(state, scheduleBetaViewDate)[+cbtLogBtn.dataset.idx];
