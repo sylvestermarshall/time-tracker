@@ -1438,7 +1438,7 @@
       deletedTaskCatalog: {}, taskCatalogRevivals: {},
       deletedGoals: {}, goalRevivals: {},
       deletedGoalKinds: {}, goalKindRevivals: {},
-      deletedCatGroups: {}, catGroupRevivals: {},
+      deletedCatGroups: {}, catGroupRevivals: {}, catGroupUpdatedAt: {},
       deletedTaskDefaultDur: {}, taskDefaultDurRevivals: {},
       abcNotes: [], deletedAbc: {},
       scheduleBetaByDate: normalizeScheduleBetaByDate({}, null)
@@ -1693,6 +1693,7 @@
       });
     }
     // optional colour group per category: category name -> group id (ids stay as-is even if unknown, so future groups survive)
+    var catGroupUpdatedAt = parseTimestamps(raw.catGroupUpdatedAt, false);
     var catGroups = {};
     if (raw.catGroups && typeof raw.catGroups === "object") {
       Object.keys(raw.catGroups).forEach(function (k) {
@@ -1771,7 +1772,7 @@
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
-      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals,
+      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       scheduleBetaByDate: normalizeScheduleBetaByDate(raw.scheduleBetaByDate, raw.scheduleBeta)
@@ -1802,6 +1803,7 @@
     var goalKindRevivals = mergeTimestamps(a.goalKindRevivals, b.goalKindRevivals);
     var deletedCatGroups = mergeTimestamps(a.deletedCatGroups, b.deletedCatGroups);
     var catGroupRevivals = mergeTimestamps(a.catGroupRevivals, b.catGroupRevivals);
+    var catGroupUpdatedAt = mergeTimestamps(a.catGroupUpdatedAt, b.catGroupUpdatedAt);
     var deletedTaskDefaultDur = mergeTimestamps(a.deletedTaskDefaultDur, b.deletedTaskDefaultDur);
     var taskDefaultDurRevivals = mergeTimestamps(a.taskDefaultDurRevivals, b.taskDefaultDurRevivals);
     var deletedAbc = mergeTimestamps(a.deletedAbc, b.deletedAbc);
@@ -1858,7 +1860,8 @@
       categories: uniq((a.categories || []).concat(b.categories || [])),
       goals: Object.assign({}, a.goals, b.goals),
       goalKinds: Object.assign({}, a.goalKinds, b.goalKinds),
-      catGroups: Object.assign({}, a.catGroups, b.catGroups),
+      // newest edit wins, so a stale copy from another device can't undo a change just made here
+      catGroups: mergeTaskCatalog(a.catGroups, b.catGroups, a.catGroupUpdatedAt, b.catGroupUpdatedAt),
       taskDefaultDur: Object.assign({}, a.taskDefaultDur, b.taskDefaultDur),
       taskCatalog: mergeTaskCatalog(a.taskCatalog, b.taskCatalog, a.taskCatalogUpdatedAt, b.taskCatalogUpdatedAt),
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
@@ -1867,7 +1870,7 @@
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
-      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals,
+      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       routines: routines,
@@ -5390,6 +5393,8 @@
   function setCategoryGroup(category, groupId) {
     queueMutation(function (s) {
       setTombstoned(s, "catGroups", "deletedCatGroups", "catGroupRevivals", category, groupId || undefined);
+      s.catGroupUpdatedAt = Object.assign({}, s.catGroupUpdatedAt);
+      s.catGroupUpdatedAt[category] = new Date().toISOString();
       return s;
     });
   }
@@ -5521,6 +5526,9 @@
         setTombstoned(s, "catGroups", "deletedCatGroups", "catGroupRevivals", oldName, undefined);
         // an existing group on the merge-target category wins; otherwise the renamed one carries over
         if (!(target in s.catGroups)) setTombstoned(s, "catGroups", "deletedCatGroups", "catGroupRevivals", target, movedGroup);
+        s.catGroupUpdatedAt = Object.assign({}, s.catGroupUpdatedAt);
+        delete s.catGroupUpdatedAt[oldName];
+        s.catGroupUpdatedAt[target] = now;
       }
       var newTaskDefaultDur = {};
       Object.keys(s.taskDefaultDur).forEach(function (k) {
