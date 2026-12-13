@@ -541,8 +541,10 @@
   .ov-row { margin-bottom: 1.7rem; }
   .ov-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; margin-bottom: 0.3rem; }
   .ov-row-name { font-weight: 700; display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow-wrap: anywhere; }
-  .ov-row-nums { font-family: "JetBrains Mono", monospace; font-size: 0.9rem; color: var(--ink); flex-shrink: 0; white-space: nowrap; }
-  .ov-target { font-size: 0.78em; color: var(--ink-faint); }
+  .ov-row-nums { display: flex; align-items: baseline; justify-content: flex-end; gap: 14px; font-family: "JetBrains Mono", monospace; font-size: 0.9rem; color: var(--ink); flex-shrink: 0; white-space: nowrap; }
+  .ov-target { font-size: 0.78em; font-weight: 400; color: var(--ink-faint); }
+  .ov-dur { font-weight: 500; }
+  #overviewBody .ov-row-name { font-weight: 500; }
   .ov-track { position: relative; height: 0.35rem; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
   .ov-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; }
   .ov-goal-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: 0.6; }
@@ -4240,8 +4242,9 @@
     var list = items.map(function (x) {
       var barColor = x.uncat ? "var(--ink-faint)" : catColor(x.cat);
       var pctSpent = x.spent / scale * 100;
-      var nums = fmtMins(x.spent) +
-        (x.goal ? ' <span class="ov-target">/ ' + fmtMins(x.goal) + (x.kind === "limit" ? " limit" : " goal") + "</span>" : "");
+      // goal / limit sits to the left of the time; the time stays on the shared right edge
+      var nums = (x.goal ? '<span class="ov-target">' + fmtMins(x.goal) + (x.kind === "limit" ? " limit" : " goal") + "</span>" : "") +
+        '<span class="ov-dur">' + fmtMins(x.spent) + "</span>";
       return '<div class="ov-row" data-cat="' + escapeHtml(x.cat) + '">' +
         '<div class="ov-row-head">' +
           '<span class="ov-row-name">' + escapeHtml(x.cat) + "</span>" +
