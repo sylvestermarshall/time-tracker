@@ -794,6 +794,29 @@
   .tab-btn span { font-size: 0.66rem; font-weight: 600; }
   .tab-btn.active { color: var(--accent); }
 
+  /* ---------- Overview: Logged / Scheduled switch ---------- */
+  .ov-seg {
+    position: fixed; z-index: 14; left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--tabbar-h, 4rem) + 16px);
+    display: grid; grid-template-columns: 1fr 1fr; width: 232px; height: 46px; padding: 4px;
+    background: var(--field); border: 1px solid var(--line); border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+  .ov-seg-thumb {
+    position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px);
+    background: var(--accent); border-radius: 999px; transition: transform 0.18s ease;
+  }
+  .ov-seg.scheduled .ov-seg-thumb { transform: translateX(100%); }
+  .ov-seg button {
+    position: relative; border: 0; background: none; border-radius: 999px; font: inherit; font-size: 0.9rem; font-weight: 600;
+    color: var(--ink-soft); cursor: pointer; transition: color 0.18s ease;
+  }
+  .ov-seg button[aria-checked="true"] { color: #fff; }
+  .ov-seg button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+  /* room under the report so the control never covers the last section */
+  body[data-route="overview"] .shell { padding-bottom: calc(var(--tabbar-h, 4rem) + 16px + 46px + 24px); }
+  @media (prefers-reduced-motion: reduce) { .ov-seg-thumb, .ov-seg button { transition: none; } }
+
   /* ---------- modal ---------- */
   .modal-backdrop {
     display: none; position: fixed; inset: 0; background: rgba(10, 17, 24, 0.5);
@@ -856,6 +879,8 @@
     .side-btn:disabled { opacity: 0.4; cursor: default; }
     /* the day actions live in the sidebar here, and Home needs no page title */
     .sb-toolbar { display: none; }
+    .ov-seg { bottom: 1.2rem; left: calc(14rem + (100vw - 14rem) / 2); }
+    body[data-route="overview"] .shell { padding-bottom: 6rem; }
     body[data-route="schedulebeta"] .header-row { display: none; }
     .sb-fab, .sb-fab:hover { color: #b5baff; }
   }
@@ -962,6 +987,13 @@
 </div>
 
 <!-- persistent bottom navigation -->
+<!-- Overview only: floats above the tab bar -->
+<div class="ov-seg" id="ovSeg" role="radiogroup" aria-label="Show logged or scheduled time" hidden>
+  <span class="ov-seg-thumb" aria-hidden="true"></span>
+  <button type="button" role="radio" data-mode="logged" aria-checked="true">Logged</button>
+  <button type="button" role="radio" data-mode="scheduled" aria-checked="false" tabindex="-1">Scheduled</button>
+</div>
+
 <nav class="tabbar" id="tabbar">
   <div class="side-only side-title">Time Tracker</div>
   <div class="side-only side-label">Workspace</div>
@@ -2099,10 +2131,7 @@
   // overview only: show what the day's plan (Schedule Beta) adds up to
   // instead of what's been logged. Not remembered — always starts off.
   var overviewShowScheduled = false;
-  function overviewToggleHtml() {
-    return '<label class="check-row exact-only-row"><input type="checkbox" class="ov-scheduled-toggle"' +
-      (overviewShowScheduled ? " checked" : "") + "> Show scheduled duration (the whole plan)</label>";
-  }
+  var overviewOrder = null; // {day, cats}: category order, set when Overview opens or the day changes
   // cumulative minutes spent in `cat` on `dayK`, as a step series over
   // minutes-since-midnight (0-1440) — used by the Compare page so two
   // different calendar dates share one time-of-day axis
@@ -2261,6 +2290,7 @@
   // ---------- routing ----------
   // "#day[/DATE]" full day · "#overview[/DATE]" day breakdown · "#goals" · else home
   function applyRoute() {
+    var prevRoute = route;
     var h = (location.hash || "").replace(/^#\/?/, "");
     function datedFrom(prefix) {
       var p = h.slice(prefix.length).replace(/^\//, "");
@@ -2311,6 +2341,7 @@
       scheduleBetaShowDone = false; scheduleBetaMenuIdx = -1;
       scheduleBetaViewDate = todayKey();
     }
+    if (route === "overview" && prevRoute !== "overview") overviewOrder = null;
     var isHome = route === "schedulebeta" && !h, isGoals = route === "goals", isOverview = route === "overview";
     var isCategories = route === "categories", isMenu = route === "menu", isCompare = route === "compare";
     var isCompareDetail = route === "compareDetail";
@@ -2732,7 +2763,7 @@
       ]) +
       sec("bar-chart-2", "Overview", [
         "How much time each category took on a day, with your goals alongside.",
-        "<b>Show scheduled duration</b> shows the whole plan instead of only what's logged.",
+        "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
         "<b>Today so far</b> cards compare today with your last logged day and recent average for Work, Upskilling, Venture and Career.",
         "<b>Copy report</b> and <b>Download CSV</b> export the day."
       ]) +
@@ -4155,41 +4186,56 @@
     var isToday = viewDate === todayKey();
     var rows = rowsForDay(viewDate).filter(function (r) { return !r.entry.stop; });
 
+    // both views are worked out every time so the categories can stay in the same places
     var credit = creditedMsByEntry(viewDate);
-    var wallMs = 0, byCat = {};
-    if (overviewShowScheduled) {
-      var plan = scheduleBetaRows(state, viewDate);
-      plan.forEach(function (r, j) {
-        if (!r.time) return;
-        var m = scheduleLiveDurationMin(plan, j);
-        if (m == null) m = r.plannedMin || 0;
-        wallMs += m * 60000;
-        var c = r.category || "—";
-        byCat[c] = (byCat[c] || 0) + m * 60000;
-      });
-    } else rows.forEach(function (r) {
-      var d = credit[r.entry.id] || 0;
-      wallMs += d;
-      var c = r.entry.category || "—";
-      byCat[c] = (byCat[c] || 0) + d;
+    var logged = { wall: 0, byCat: {} }, sched = { wall: 0, byCat: {} };
+    rows.forEach(function (r) {
+      var d = credit[r.entry.id] || 0, c = r.entry.category || "—";
+      logged.wall += d;
+      logged.byCat[c] = (logged.byCat[c] || 0) + d;
+    });
+    var plan = scheduleBetaRows(state, viewDate);
+    plan.forEach(function (r, j) {
+      if (!r.time) return;
+      var m = scheduleLiveDurationMin(plan, j);
+      if (m == null) m = r.plannedMin || 0;
+      sched.wall += m * 60000;
+      var c = r.category || "—";
+      sched.byCat[c] = (sched.byCat[c] || 0) + m * 60000;
+    });
+    var cur = overviewShowScheduled ? sched : logged;
+    var wallMs = cur.wall;
+    var mins = function (m, c) { return Math.round((m.byCat[c] || 0) / 60000); };
+
+    // the same categories in both views: every one with logged or scheduled time or a goal
+    var catNames = state.categories.filter(function (c) {
+      return mins(logged, c) > 0 || mins(sched, c) > 0 || state.goals[c] > 0;
+    });
+    if (logged.byCat["—"] || sched.byCat["—"]) catNames.push("—");
+    // the order is set from the Logged view when the page opens or the day changes,
+    // then kept, so switching views never moves a category
+    if (!overviewOrder || overviewOrder.day !== viewDate) {
+      overviewOrder = { day: viewDate, cats: catNames.slice().sort(function (a, b) {
+        return (mins(logged, b) - mins(logged, a)) || (mins(sched, b) - mins(sched, a));
+      }).filter(function (c) { return c !== "—"; }).concat(catNames.indexOf("—") >= 0 ? ["—"] : []) };
+    }
+    var seen = overviewOrder.cats;
+    var known = catNames.filter(function (c) { return seen.indexOf(c) >= 0; }).sort(function (a, b) { return seen.indexOf(a) - seen.indexOf(b); });
+    var fresh = catNames.filter(function (c) { return seen.indexOf(c) < 0; }).sort(function (a, b) { return mins(logged, b) - mins(logged, a); });
+    var items = known.concat(fresh).map(function (c) {
+      return c === "—"
+        ? { cat: "—", spent: mins(cur, c), goal: 0, kind: "invest", uncat: true }
+        : { cat: c, spent: mins(cur, c), goal: state.goals[c] || 0, kind: goalKind(c) };
     });
 
-    var items = state.categories.map(function (c) {
-      return { cat: c, spent: Math.round((byCat[c] || 0) / 60000), goal: state.goals[c] || 0, kind: goalKind(c) };
-    }).filter(function (x) { return x.spent > 0 || x.goal > 0; });
-    if (byCat["—"]) {
-      items.push({ cat: "—", spent: Math.round(byCat["—"] / 60000), goal: 0, kind: "invest", uncat: true });
-    }
-    items.sort(function (a, b) { return b.spent - a.spent; });
-
     if (!items.length) {
-      box.innerHTML = overviewToggleHtml() +
+      box.innerHTML =
         '<p class="ov-empty">' + (overviewShowScheduled ? "Nothing scheduled for this day." : "Nothing logged yet for this day.") + "</p>" + pulseSectionHtml();
       return;
     }
 
     var scale = Math.max.apply(null, [1].concat(items.map(function (x) { return Math.max(x.spent, x.goal); })));
-    var top = items[0];
+    var top = items.reduce(function (a, b) { return b.spent > a.spent ? b : a; }, items[0]);
     var investG = items.filter(function (x) { return !x.uncat && x.kind === "invest" && x.goal > 0; });
     var limitG = items.filter(function (x) { return !x.uncat && x.kind === "limit" && x.goal > 0; });
     var investMet = investG.filter(function (x) { return x.spent >= x.goal; }).length;
@@ -4230,7 +4276,7 @@
       }
       var kindBadge = x.uncat ? "" :
         '<span class="ov-kind ' + x.kind + '">' + (x.kind === "invest" ? "↑ more" : "↓ less") + "</span>";
-      return '<div class="ov-row">' +
+      return '<div class="ov-row" data-cat="' + escapeHtml(x.cat) + '">' +
         '<div class="ov-row-head">' +
           '<span class="ov-row-name">' + rowBadge + escapeHtml(x.cat) + "</span>" +
           '<span class="ov-row-nums">' + nums + "</span>" +
@@ -4240,7 +4286,7 @@
       "</div>";
     }).join("");
 
-    box.innerHTML = overviewToggleHtml() + gist + '<div class="ov-section-label">Where your time went</div>' + list + pulseSectionHtml();
+    box.innerHTML = gist + '<div class="ov-section-label">Where your time went</div>' + list + pulseSectionHtml();
   }
 
   // ---------- day export (CSV + a report to paste into ChatGPT) ----------
@@ -5506,10 +5552,42 @@
       render();
     }
   });
-  document.addEventListener("change", function (ev) {
-    if (!ev.target.classList.contains("ov-scheduled-toggle")) return;
-    overviewShowScheduled = ev.target.checked;
-    render();
+  // Logged / Scheduled: switch in place, keeping the category you're looking at where it is
+  var ovSeg = document.getElementById("ovSeg");
+  function syncOvSeg() {
+    ovSeg.classList.toggle("scheduled", overviewShowScheduled);
+    ovSeg.querySelectorAll("[data-mode]").forEach(function (b) {
+      var on = (b.dataset.mode === "scheduled") === overviewShowScheduled;
+      b.setAttribute("aria-checked", on);
+      b.tabIndex = on ? 0 : -1;
+    });
+  }
+  function setOverviewMode(scheduled) {
+    if (scheduled === overviewShowScheduled) return;
+    overviewShowScheduled = scheduled;
+    syncOvSeg();
+    // remember where the first category on screen sits, then put it back there after the redraw
+    var anchor = null, rowsEl = document.querySelectorAll("#overviewBody .ov-row");
+    for (var i = 0; i < rowsEl.length; i++) {
+      var r = rowsEl[i].getBoundingClientRect();
+      if (r.bottom > 0) { anchor = { cat: rowsEl[i].dataset.cat, top: r.top }; break; }
+    }
+    renderOverview();
+    if (window.lucide) lucide.createIcons();
+    if (anchor) {
+      var again = [].filter.call(document.querySelectorAll("#overviewBody .ov-row"), function (e) { return e.dataset.cat === anchor.cat; })[0];
+      if (again) window.scrollBy(0, again.getBoundingClientRect().top - anchor.top);
+    }
+  }
+  ovSeg.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-mode]");
+    if (b) setOverviewMode(b.dataset.mode === "scheduled");
+  });
+  ovSeg.addEventListener("keydown", function (ev) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(ev.key) < 0) return;
+    ev.preventDefault();
+    setOverviewMode(ev.key === "ArrowRight" || ev.key === "ArrowDown");
+    ovSeg.querySelector('[aria-checked="true"]').focus();
   });
   trendBody.addEventListener("change", function (ev) {
     if (ev.target.id === "trendStartInput") { trendStart = ev.target.value || trendStart; render(); }
@@ -5978,6 +6056,9 @@
 
   function updateTabbar() {
     document.body.dataset.route = route;
+    document.documentElement.style.setProperty("--tabbar-h", document.getElementById("tabbar").offsetHeight + "px");
+    ovSeg.hidden = route !== "overview";
+    syncOvSeg();
     document.getElementById("sideActions").hidden = route !== "schedulebeta";
     // Goals/Tasks/Categories/Compare/Chips/Trend/Day have no tab of their own —
     // they're reached through Menu, so anything else falls back to highlighting it.
