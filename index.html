@@ -4241,28 +4241,13 @@
       var pctSpent = Math.max(x.spent > 0 ? 3 : 0, Math.min(100, x.spent / scale * 100));
       var tick = x.goal ? '<span class="ov-goal-tick" style="left:' + Math.min(100, x.goal / scale * 100) + '%"></span>' : "";
       var nums = fmtMins(x.spent) +
-        (x.goal ? ' <span style="opacity:.55">/ ' + fmtMins(x.goal) + (x.kind === "limit" ? " cap" : "") + "</span>" : "");
-      var status = "", scls = "";
-      if (x.uncat) { status = "uncategorised"; }
-      else if (x.kind === "invest") {
-        if (!x.goal) status = "";
-        else if (x.spent >= x.goal) { status = "goal met"; scls = "good"; }
-        else status = Math.round(x.spent / x.goal * 100) + "% · " + fmtMins(x.goal - x.spent) + " to go";
-      } else {
-        if (!x.goal) status = "";
-        else if (x.spent < x.goal) { status = fmtMins(x.goal - x.spent) + " left under limit"; scls = "good"; }
-        else if (x.spent === x.goal) { status = "right at the limit"; scls = "good"; }
-        else { status = "over by " + fmtMins(x.spent - x.goal); scls = "bad"; }
-      }
-      var kindBadge = x.uncat ? "" :
-        '<span class="ov-kind ' + x.kind + '">' + (x.kind === "invest" ? "↑ more" : "↓ less") + "</span>";
+        (x.goal ? ' <span style="opacity:.55">/ ' + fmtMins(x.goal) + "</span>" : "");
       return '<div class="ov-row" data-cat="' + escapeHtml(x.cat) + '">' +
         '<div class="ov-row-head">' +
           '<span class="ov-row-name">' + rowBadge + escapeHtml(x.cat) + "</span>" +
           '<span class="ov-row-nums">' + nums + "</span>" +
         "</div>" +
         '<div class="ov-track"><span class="ov-fill" style="width:' + pctSpent + "%;background:" + barColor + '"></span>' + tick + "</div>" +
-        '<div class="ov-status"><span class="' + scls + '">' + status + "</span>" + kindBadge + "</div>" +
       "</div>";
     }).join("");
 
