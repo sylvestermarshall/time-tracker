@@ -832,7 +832,10 @@
     display: grid; grid-template-columns: 1fr 1fr; width: 232px; height: 46px; padding: 4px;
     background: var(--field); border: 1px solid var(--line); border-radius: 999px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    transition: transform 0.28s ease;
   }
+  /* slides down out of view while the progress bars aren't what you're looking at */
+  .ov-seg.away { transform: translateX(-50%) translateY(calc(100% + 120px)); pointer-events: none; }
   .ov-seg-thumb {
     position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px);
     background: var(--accent); border-radius: 999px; transition: transform 0.18s ease;
@@ -846,7 +849,7 @@
   .ov-seg button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
   /* room under the report so the control never covers the last section */
   body[data-route="overview"] .shell { padding-bottom: calc(var(--tabbar-h, 4rem) + 16px + 46px + 24px); }
-  @media (prefers-reduced-motion: reduce) { .ov-seg-thumb, .ov-seg button { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .ov-seg, .ov-seg-thumb, .ov-seg button { transition: none; } }
 
   /* ---------- modal ---------- */
   .modal-backdrop {
@@ -4373,7 +4376,8 @@
       "</div>";
     }).join("");
 
-    box.innerHTML = list + pulseSectionHtml();
+    box.innerHTML = '<div id="ovBars">' + list + "</div>" + pulseSectionHtml();
+    updateOvSegVisibility();
   }
 
   // ---------- day export (CSV + a report to paste into ChatGPT) ----------
@@ -6215,11 +6219,24 @@
     badge.textContent = n;
   }
 
+  // the Logged/Scheduled control is only on screen while the progress bars take up most of
+  // the view (at least 75% of it, or all of them when there are too few to fill that much)
+  function updateOvSegVisibility() {
+    var bars = document.getElementById("ovBars");
+    if (!bars || route !== "overview") { ovSeg.classList.remove("away"); return; }
+    var r = bars.getBoundingClientRect(), vh = window.innerHeight;
+    var visible = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+    ovSeg.classList.toggle("away", visible < Math.min(0.75 * vh, r.height - 2));
+  }
+  window.addEventListener("scroll", updateOvSegVisibility, { passive: true });
+  window.addEventListener("resize", updateOvSegVisibility);
+
   function updateTabbar() {
     document.body.dataset.route = route;
     document.documentElement.style.setProperty("--tabbar-h", document.getElementById("tabbar").offsetHeight + "px");
     ovSeg.hidden = route !== "overview";
     syncOvSeg();
+    updateOvSegVisibility();
     document.getElementById("sideActions").hidden = route !== "schedulebeta";
     // Goals/Tasks/Categories/Compare/Chips/Trend/Day have no tab of their own —
     // they're reached through Menu, so anything else falls back to highlighting it.
