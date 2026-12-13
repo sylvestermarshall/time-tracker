@@ -602,7 +602,6 @@
     margin-left: 0.3rem; border: 0; background: none; color: var(--accent-ink); cursor: pointer;
     font-size: 0.75rem; line-height: 1; padding: 0; opacity: 0.9;
   }
-  .entry.alongside { margin-left: 1.4rem; border-left: 3px solid var(--accent-soft-line); }
   .entry-main { min-width: 0; }
   .entry-cat-total {
     flex-shrink: 0; align-self: center; font-family: "JetBrains Mono", monospace;
@@ -1286,7 +1285,6 @@
       deletedGoalKinds: {}, goalKindRevivals: {},
       deletedTaskGoals: {}, taskGoalRevivals: {},
       deletedTaskDefaultDur: {}, taskDefaultDurRevivals: {},
-      focusSwitches: [],
       abcNotes: [], deletedAbc: {},
       scheduleBetaByDate: normalizeScheduleBetaByDate({}, null)
     };
@@ -1471,7 +1469,7 @@
     function taskGoalAllowed(k) { return tombstoneAllowed(deletedTaskGoals, taskGoalRevivals, k); }
     function taskDefaultDurAllowed(k) { return tombstoneAllowed(deletedTaskDefaultDur, taskDefaultDurRevivals, k); }
 
-    var entries = (Array.isArray(raw.entries) ? raw.entries : []).map(function (e) {
+    var entries = (Array.isArray(raw.entries) ? raw.entries : []).filter(function (e) { return e && !e.concurrent; }).map(function (e) {
       // `type` is the old field name, kept here so existing data still loads
       var cat = typeof e.category === "string" ? e.category : (typeof e.type === "string" ? e.type : "");
       var createdAt = e.createdAt || new Date().toISOString();
@@ -1480,8 +1478,6 @@
         startAt: e.startAt || (e.date && e.start ? makeStartAt(e.date, e.start) : new Date().toISOString()),
         // optional manual end; for a main entry, empty means "next entry's start"
         endAt: e.endAt && !isNaN(new Date(e.endAt)) ? new Date(e.endAt).toISOString() : "",
-        // an "alongside" entry runs concurrently and is left out of the chain
-        concurrent: !!e.concurrent,
         task: typeof e.task === "string" ? e.task : (typeof e.narration === "string" ? e.narration : ""),
         category: cat,
         stop: !!e.stop,
@@ -1570,15 +1566,6 @@
     }
     var taskCatalogUpdatedAt = parseTimestamps(raw.taskCatalogUpdatedAt, false);
 
-    // which entry had "focus" when 2+ were running at once — append-only log,
-    // never pruned by entry existence here (that's a read-time concern, see
-    // computeFocusSplit) so a switch that syncs in before its entry does isn't
-    // lost forever
-    var focusSwitches = (Array.isArray(raw.focusSwitches) ? raw.focusSwitches : [])
-      .filter(function (s) { return s && s.id && s.entryId && s.at && !isNaN(new Date(s.at)); })
-      .map(function (s) { return { id: s.id, entryId: s.entryId, at: new Date(s.at).toISOString() }; })
-      .sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
-
     var chips = {};
     Object.keys(raw.chips && typeof raw.chips === "object" ? raw.chips : {}).forEach(function (k) {
       var c = raw.chips[k];
@@ -1623,7 +1610,6 @@
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
       deletedTaskGoals: deletedTaskGoals, taskGoalRevivals: taskGoalRevivals,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
-      focusSwitches: focusSwitches,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       scheduleBetaByDate: normalizeScheduleBetaByDate(raw.scheduleBetaByDate, raw.scheduleBeta)
     };
@@ -1672,12 +1658,6 @@
     });
     var abcNotes = Object.keys(abcById).map(function (k) { return abcById[k]; });
 
-    // append-only: unlike entries, a given id's content never changes, so this
-    // is a plain union with no updatedAt tie-break to worry about
-    var switchesById = {};
-    (a.focusSwitches || []).concat(b.focusSwitches || []).forEach(function (s) { switchesById[s.id] = s; });
-    var focusSwitches = Object.keys(switchesById).map(function (k) { return switchesById[k]; });
-
     var routines = Object.assign({}, a.routines);
     Object.keys(b.routines || {}).forEach(function (k) { if (!routines[k] || b.routines[k].at > routines[k].at) routines[k] = b.routines[k]; });
     var aside = Object.assign({}, a.aside);
@@ -1723,7 +1703,6 @@
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
       deletedTaskGoals: deletedTaskGoals, taskGoalRevivals: taskGoalRevivals,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
-      focusSwitches: focusSwitches,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       routines: routines,
       scheduleBetaByDate: mergeScheduleBetaByDate(a.scheduleBetaByDate, b.scheduleBetaByDate)
@@ -2052,9 +2031,8 @@
   }
 
   // ---------- derived: entries with end times ----------
-  // Two lanes: the main sequential chain (end = next main entry's start, unless a
-  // manual end is set), and free-floating "alongside" entries that carry their own
-  // explicit start + end and never touch the chain.
+  // One sequential chain: each entry ends where the next one starts, unless a
+  // manual end is set.
   // when set (by pulseSectionHtml), rowsForDay reads from this day->rows map
   // instead of re-sorting every entry on each call
   var rowsCache = null;
@@ -2068,7 +2046,7 @@
       .sort(function (a, b) { return t[a.id] - t[b.id]; });
     var out = {};
     function push(dayK, row) { (out[dayK] || (out[dayK] = [])).push(row); }
-    var mainSeq = all.filter(function (e) { return !e.concurrent; }); // includes stop markers
+    var mainSeq = all; // includes stop markers
     for (var i = 0; i < mainSeq.length; i++) {
       var e = mainSeq[i];
       var dk = dateKey(new Date(e.startAt));
@@ -2082,21 +2060,11 @@
       }
       if (onlyDay && dk !== onlyDay) continue;
       push(dk, {
-        entry: e, lane: "main", endAt: endAt, autoEndAt: autoEndAt,
+        entry: e, endAt: endAt, autoEndAt: autoEndAt,
         hasManualEnd: !!e.endAt, isLast: !next,
         ongoing: !next && !e.endAt
       });
     }
-    all.forEach(function (e) {
-      if (!e.concurrent) return;
-      var dk = dateKey(new Date(e.startAt));
-      if (onlyDay && dk !== onlyDay) return;
-      push(dk, {
-        entry: e, lane: "alongside", endAt: e.endAt || null, autoEndAt: null,
-        hasManualEnd: !!e.endAt, isLast: false,
-        ongoing: !e.endAt
-      });
-    });
     Object.keys(out).forEach(function (k) {
       out[k].sort(function (a, b) { return t[a.entry.id] - t[b.entry.id]; });
     });
@@ -2115,116 +2083,14 @@
   // Returns null if the chain is explicitly closed (a stop marker last) or
   // the latest entry already has an end time.
   function globalOngoingMainRow() {
-    var mainSeq = state.entries.filter(function (e) { return !e.concurrent; })
+    var mainSeq = state.entries.slice()
       .sort(function (a, b) { return new Date(a.startAt) - new Date(b.startAt); });
     var last = mainSeq[mainSeq.length - 1];
     if (!last || last.stop || last.endAt) return null;
-    return { entry: last, lane: "main", endAt: null, autoEndAt: null, hasManualEnd: false, isLast: true, ongoing: true };
+    return { entry: last, endAt: null, autoEndAt: null, hasManualEnd: false, isLast: true, ongoing: true };
   }
 
-  // groups entries into overlap "episodes" (connected components by direct
-  // time-overlap — if A overlaps B and B overlaps C, all three are one
-  // episode even if A and C never directly overlap), then expresses each
-  // entry's focus minutes as a % share of its own episode's total. Scoping to
-  // the episode (not the whole day) keeps two unrelated juggling sessions on
-  // the same day from bleeding into each other's percentages.
-  function focusClusterPercents(list, minutesMsMap) {
-    var percent = {};
-    if (!list.length) return percent;
-    var parent = {};
-    list.forEach(function (e) { parent[e.id] = e.id; });
-    function find(id) { while (parent[id] !== id) { parent[id] = parent[parent[id]]; id = parent[id]; } return id; }
-    function union(a, b) { var ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; }
-    for (var i = 0; i < list.length; i++) {
-      for (var j = i + 1; j < list.length; j++) {
-        if (list[i].start < list[j].end && list[j].start < list[i].end) union(list[i].id, list[j].id);
-      }
-    }
-    var clusters = {};
-    list.forEach(function (e) { var r = find(e.id); (clusters[r] || (clusters[r] = [])).push(e.id); });
-    Object.keys(clusters).forEach(function (root) {
-      var ids = clusters[root];
-      var sum = ids.reduce(function (s, id) { return s + minutesMsMap[id]; }, 0);
-      ids.forEach(function (id) { percent[id] = sum > 0 ? Math.round((minutesMsMap[id] / sum) * 100) : 0; });
-    });
-    return percent;
-  }
-
-  // per-entry "actual focus minutes" for a day, given whichever entries
-  // overlapped and the global focusSwitches log — supplementary only, never
-  // touches entries' own start/end/duration. An entry that never overlapped
-  // anyone gets its full duration with no extra work; an entry that did share
-  // time with others gets credited minute-by-minute to whichever one the most
-  // recent applicable switch names (a switch is "applicable" to a segment only
-  // if its target is actually part of that segment's running set — this is
-  // what makes a stale switch, e.g. its entry later deleted or edited to no
-  // longer overlap, self-heal here rather than needing active cleanup
-  // elsewhere). Before any applicable switch, credit goes to whichever entry
-  // started first (was already running when the overlap began).
-  function computeFocusSplit(dayK) {
-    var now = Date.now();
-    var isToday = dayK === todayKey();
-    var entries = rowsForDay(dayK)
-      .filter(function (r) { return !r.entry.stop; })
-      .map(function (r) {
-        var start = new Date(r.entry.startAt).getTime();
-        var end = r.endAt ? new Date(r.endAt).getTime() : (r.ongoing && isToday ? now : start);
-        return { id: r.entry.id, start: start, end: end };
-      })
-      .filter(function (e) { return e.end > e.start; });
-
-    var minutesMs = {}, overlappedIds = {}, overlapping = [];
-    entries.forEach(function (e) { minutesMs[e.id] = 0; });
-    function finish() {
-      var minutes = {};
-      Object.keys(minutesMs).forEach(function (id) { minutes[id] = Math.round(minutesMs[id] / 60000); });
-      return { minutes: minutes, overlapped: overlappedIds, percent: focusClusterPercents(overlapping, minutesMs) };
-    }
-    if (!entries.length) return finish();
-
-    function overlapsAny(e) {
-      return entries.some(function (o) { return o.id !== e.id && o.start < e.end && e.start < o.end; });
-    }
-    var solo = entries.filter(function (e) { return !overlapsAny(e); });
-    solo.forEach(function (e) { minutesMs[e.id] = e.end - e.start; });
-
-    overlapping = entries.filter(function (e) { return overlapsAny(e); });
-    overlapping.forEach(function (e) { overlappedIds[e.id] = true; });
-    if (!overlapping.length) return finish();
-
-    var switches = (state.focusSwitches || []).map(function (s) {
-      return { entryId: s.entryId, at: new Date(s.at).getTime() };
-    }).sort(function (a, b) { return a.at - b.at; });
-
-    function activeEntryAt(t, runningIds) {
-      for (var i = switches.length - 1; i >= 0; i--) {
-        if (switches[i].at <= t && runningIds.indexOf(switches[i].entryId) !== -1) return switches[i].entryId;
-      }
-      return null;
-    }
-
-    var cutSet = {};
-    overlapping.forEach(function (e) { cutSet[e.start] = 1; cutSet[e.end] = 1; });
-    switches.forEach(function (s) { cutSet[s.at] = 1; });
-    var cuts = Object.keys(cutSet).map(Number).sort(function (a, b) { return a - b; });
-
-    for (var i = 0; i < cuts.length - 1; i++) {
-      var segStart = cuts[i], segEnd = cuts[i + 1];
-      if (segEnd <= segStart) continue;
-      var mid = (segStart + segEnd) / 2;
-      var running = overlapping.filter(function (e) { return e.start <= segStart && e.end >= segEnd; });
-      if (!running.length) continue;
-      if (running.length === 1) { minutesMs[running[0].id] += segEnd - segStart; continue; }
-      var runningIds = running.map(function (e) { return e.id; });
-      var activeId = activeEntryAt(mid, runningIds) ||
-        running.reduce(function (a, b) { return a.start <= b.start ? a : b; }).id;
-      minutesMs[activeId] += segEnd - segStart;
-    }
-    return finish();
-  }
-  // milliseconds each non-stop entry on `dayK` counts for in totals: its full
-  // duration, or just its focus-split share
-  // for entries that overlapped anything (solo entries are unchanged)
+  // milliseconds each non-stop entry on `dayK` counts for in totals: its full duration
   function creditedMsByEntry(dayK) {
     var now = Date.now(), isToday = dayK === todayKey();
     var credit = {};
@@ -2233,12 +2099,6 @@
       var s = new Date(r.entry.startAt).getTime();
       var e = r.endAt ? new Date(r.endAt).getTime() : (r.ongoing && isToday ? now : null);
       credit[r.entry.id] = e == null ? 0 : Math.max(0, e - s);
-    });
-    // old overlapping ("alongside") entries count only the share of time actually
-    // spent on each; everything else is its full duration
-    var split = computeFocusSplit(dayK);
-    Object.keys(credit).forEach(function (id) {
-      if (split.overlapped[id]) credit[id] = (split.minutes[id] || 0) * 60000;
     });
     return credit;
   }
@@ -2278,8 +2138,7 @@
     var isToday = dayK === todayKey();
     var domainEnd = isToday ? Math.min(1440, Math.round((Date.now() - keyToDate(dayK).getTime()) / 60000)) : 1440;
     var intervals = compareRawIntervals(dayK, cat).map(function (iv) { return [iv.start, iv.end]; });
-    // merge overlaps — e.g. a concurrent "alongside" entry logged under the
-    // same category as the main task running at the same time
+    // merge any overlapping intervals
     var merged = [];
     intervals.forEach(function (iv) {
       var last = merged[merged.length - 1];
@@ -2580,7 +2439,7 @@
   function entryDurations() {
     var out = {};
     var all = state.entries.slice().sort(function (a, b) { return new Date(a.startAt) - new Date(b.startAt); });
-    var main = all.filter(function (e) { return !e.concurrent; }); // keeps stop markers as boundaries
+    var main = all; // keeps stop markers as boundaries
     for (var i = 0; i < main.length; i++) {
       var e = main[i];
       if (e.stop) continue;
@@ -2589,12 +2448,6 @@
       var end = e.endAt ? new Date(e.endAt).getTime() : (next ? new Date(next.startAt).getTime() : null);
       out[e.id] = end == null ? 0 : Math.max(0, end - s);
     }
-    all.forEach(function (e) {
-      if (e.concurrent && !e.stop) {
-        var s2 = new Date(e.startAt).getTime();
-        out[e.id] = e.endAt ? Math.max(0, new Date(e.endAt).getTime() - s2) : 0;
-      }
-    });
     return out;
   }
 
@@ -2610,8 +2463,7 @@
     }
     return out;
   }
-  // total minutes logged under `cat` on a single day — main + alongside
-  // entries both count (matches how Overview's byCat totals work), and an
+  // total minutes logged under `cat` on a single day — an
   // entry still running today counts up to now, same as durMs in renderOverview
   function categoryMinutesForDay(dayK, cat) {
     var credit = creditedMsByEntry(dayK);
@@ -4302,7 +4154,7 @@
     var rows = rowsForDay(viewDate).filter(function (r) { return !r.entry.stop; });
 
     var credit = creditedMsByEntry(viewDate);
-    var wallMs = 0, alongMs = 0, byCat = {};
+    var wallMs = 0, byCat = {};
     if (overviewShowScheduled) {
       var plan = scheduleBetaRows(state, viewDate);
       plan.forEach(function (r, j) {
@@ -4315,7 +4167,7 @@
       });
     } else rows.forEach(function (r) {
       var d = credit[r.entry.id] || 0;
-      if (r.lane === "main") wallMs += d; else alongMs += d;
+      wallMs += d;
       var c = r.entry.category || "—";
       byCat[c] = (byCat[c] || 0) + d;
     });
@@ -4343,7 +4195,6 @@
 
     var gist = '<div class="ov-gist">' +
       (overviewShowScheduled ? "You’ve scheduled <b>" : "You’ve tracked <b>") + fmtMins(Math.round(wallMs / 60000)) + "</b>" +
-      (alongMs >= 60000 ? ", plus " + fmtMins(Math.round(alongMs / 60000)) + " alongside," : "") +
       (overviewShowScheduled ? (isToday ? " for today." : " for this day.") : isToday ? " so far today." : " on this day.") +
       '<div class="ov-gist-line">Most time on <b>' + escapeHtml(top.cat) + "</b> · " + fmtMins(top.spent) + ".</div>" +
       (investG.length || limitG.length
@@ -4404,8 +4255,6 @@
           end: endMs == null ? "" : pad(new Date(endMs).getHours()) + ":" + pad(new Date(endMs).getMinutes()),
           mins: endMs == null ? "" : Math.max(0, Math.round((endMs - startMs) / 60000)),
           category: r.entry.category || "",
-          lane: r.lane,
-          concurrent: r.entry.concurrent ? "yes" : "no",
           task: r.entry.task || ""
         };
       });
@@ -4415,21 +4264,21 @@
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   }
   function buildCsv(dayK) {
-    var lines = ["date,start,end,duration_minutes,category,lane,concurrent,task"];
+    var lines = ["date,start,end,duration_minutes,category,task"];
     dayEntryRows(dayK).forEach(function (e) {
-      lines.push([dayK, e.start, e.end, e.mins, csvCell(e.category), e.lane, e.concurrent, csvCell(e.task)].join(","));
+      lines.push([dayK, e.start, e.end, e.mins, csvCell(e.category), csvCell(e.task)].join(","));
     });
     return lines.join("\r\n");
   }
   function dayCategoryStats(dayK) {
     var now = Date.now(), isToday = dayK === todayKey();
     var rows = rowsForDay(dayK).filter(function (r) { return !r.entry.stop; });
-    var wall = 0, along = 0, byCat = {};
+    var wall = 0, byCat = {};
     rows.forEach(function (r) {
       var s = new Date(r.entry.startAt).getTime();
       var e = r.endAt ? new Date(r.endAt).getTime() : (r.ongoing && isToday ? now : null);
       var d = e == null ? 0 : Math.max(0, e - s);
-      if (r.lane === "main") wall += d; else along += d;
+      wall += d;
       var c = r.entry.category || "—";
       byCat[c] = (byCat[c] || 0) + d;
     });
@@ -4438,7 +4287,7 @@
     }).filter(function (x) { return x.spent > 0 || x.goal > 0; });
     if (byCat["—"]) items.push({ cat: "—", spent: Math.round(byCat["—"] / 60000), goal: 0, kind: "invest", uncat: true });
     items.sort(function (a, b) { return b.spent - a.spent; });
-    return { wallMin: Math.round(wall / 60000), alongMin: Math.round(along / 60000), items: items };
+    return { wallMin: Math.round(wall / 60000), items: items };
   }
   function buildReport(dayK) {
     var niceDate = keyToDate(dayK).toLocaleDateString(undefined,
@@ -4450,8 +4299,7 @@
     L.push("# Time Tracker — " + niceDate);
     L.push("");
     L.push("## Summary");
-    L.push("- Main timeline tracked: " + fmtMins(st.wallMin) +
-      (st.alongMin ? " (plus " + fmtMins(st.alongMin) + ' on concurrent "alongside" tasks)' : ""));
+    L.push("- Time tracked: " + fmtMins(st.wallMin));
     if (st.items[0]) L.push("- Most time on: " + st.items[0].cat + " (" + fmtMins(st.items[0].spent) + ")");
     if (investG.length) L.push("- Time goals reached: " +
       investG.filter(function (x) { return x.spent >= x.goal; }).length + " of " + investG.length);
@@ -4495,11 +4343,11 @@
     }
     L.push("");
     L.push("## Timeline");
-    L.push("| Start | End | Duration | Category | Task | Lane |");
-    L.push("|---|---|---|---|---|---|");
+    L.push("| Start | End | Duration | Category | Task |");
+    L.push("|---|---|---|---|---|");
     dayEntryRows(dayK).forEach(function (e) {
       L.push("| " + e.start + " | " + (e.end || "(ongoing)") + " | " + (e.mins === "" ? "—" : fmtMins(e.mins)) +
-        " | " + (e.category || "—") + " | " + String(e.task).replace(/\|/g, "/") + " | " + e.lane + " |");
+        " | " + (e.category || "—") + " | " + String(e.task).replace(/\|/g, "/") + " |");
     });
     L.push("");
     L.push("---");
@@ -4532,10 +4380,9 @@
   }
 
   // ---------- mutations ----------
-  function addEntry(hhmm, task, category, opts) {
-    opts = opts || {};
+  function addEntry(hhmm, task, category) {
     var startAt = makeStartAt(viewDate, hhmm);
-    var endAt = opts.concurrent ? makeEndAt(startAt, opts.endHHMM || "") : "";
+    var endAt = "";
     category = category.trim();
     task = task.trim();
     var now = new Date().toISOString();
@@ -4546,7 +4393,6 @@
       var tsk = task ? (findCaseInsensitive(knownTaskNames(s), task) || task) : "";
       s.entries.push({
         id: uid(), startAt: startAt, endAt: endAt,
-        concurrent: !!opts.concurrent,
         task: tsk, category: cat, stop: false,
         createdAt: now, updatedAt: now
       });
@@ -4561,7 +4407,6 @@
         var next = Object.assign({}, e);
         if (patch.time) next.startAt = makeStartAt(dateKey(new Date(e.startAt)), patch.time);
         if ("end" in patch) next.endAt = makeEndAt(next.startAt, patch.end || "");
-        if ("concurrent" in patch) next.concurrent = !!patch.concurrent;
         if ("task" in patch) next.task = patch.task.trim();
         if ("category" in patch) next.category = patch.category.trim();
         next.updatedAt = new Date().toISOString();
@@ -4995,7 +4840,7 @@
         var tsk = row.text ? (findCaseInsensitive(knownTaskNames(s), row.text) || row.text) : "";
         s.entries.push({
           id: newEntryId, startAt: startAt, endAt: endAt,
-          concurrent: false, task: tsk, category: cat, stop: false,
+          task: tsk, category: cat, stop: false,
           createdAt: now, updatedAt: now
         });
         if (cat && s.categories.indexOf(cat) < 0) s.categories.push(cat);
@@ -5043,7 +4888,7 @@
       setScheduleBetaRows(s, dayK, rows);
       s.entries.push({
         id: entryId, startAt: makeStartAt(dayK, cur.time), endAt: "",
-        concurrent: false, task: "", category: "", stop: false, createdAt: now, updatedAt: now
+        task: "", category: "", stop: false, createdAt: now, updatedAt: now
       });
       // fills in the new entry's end, task and category from the row
       syncScheduleBetaLoggedEntries(s, dayK);
