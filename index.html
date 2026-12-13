@@ -2309,6 +2309,10 @@
         (cards ? '<div class="wp-grid">' + cards + "</div>" : '<p class="wp-nothing">No time logged yet today.</p>');
     } finally { rowsCache = null; }
   }
+  // "Thu, 3 Dec"
+  function infoDate(d) {
+    return d.toLocaleDateString("en-GB", { weekday: "short" }) + ", " + d.getDate() + " " + d.toLocaleDateString("en-GB", { month: "short" });
+  }
   // dataOnly: return the numbers (for the ChatGPT report) instead of the card
   function workPulseCardHtml(CAT, nowD, dataOnly) {
     var nowMin = nowD.getHours() * 60 + nowD.getMinutes();
@@ -2376,10 +2380,10 @@
     if (Math.round(tNow) <= 0) return "";
     var info = '<div class="wp-info" hidden role="dialog" aria-label="How this chart works">' +
       '<button type="button" class="wp-info-close" aria-label="Close"><i data-lucide="x"></i></button>' +
-      "<p><b>Today</b> is the time you've logged in " + escapeHtml(CAT) + " so far today.</p>" +
-      "<p><b>Last logged</b> is the most recent earlier day with at least 1h in " + escapeHtml(CAT) + (yDate ? " (" + escapeHtml(yLabel) + ")" : "") + ".</p>" +
-      "<p><b>Average</b> is the average of up to 7 earlier weekdays with at least 1h" + (wk.length ? " (" + wk.length + " used here)" : "") + ".</p>" +
-      "<p>Each is read up to the same time of day, so the lines compare like with like. Days under 1h are skipped, not counted as zero.</p></div>";
+      "<p><b>Today</b><br>Time logged in " + escapeHtml(CAT) + " so far today.</p>" +
+      "<p><b>Last logged" + (yDate ? " · " + infoDate(yDate) : "") + "</b><br>The most recent previous day with at least 1h logged.</p>" +
+      "<p><b>Average" + (wk.length ? " · " + wk.length + (wk.length === 1 ? " day" : " days") : "") + "</b><br>Based on up to 7 previous weekdays with at least 1h logged.</p>" +
+      "<p>All comparisons are made at the same time of day. Days below 1h are excluded from historical comparisons.</p></div>";
     return '<div class="wp-head"><div class="wp-title">' + escapeHtml(CAT) + '</div>' +
       '<button type="button" class="wp-info-btn" aria-label="How this chart works" aria-expanded="false"><i data-lucide="info"></i></button></div>' + info +
       '<div class="wp-stats">' +
