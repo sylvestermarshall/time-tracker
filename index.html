@@ -4832,7 +4832,7 @@
       q('.cbt-sec[data-sec="1"] .cbt-sum').textContent = d.thought;
       q('.cbt-sec[data-sec="2"] .cbt-sum').textContent = d.feelings.join(", ");
       q('.cbt-sec[data-sec="3"] .cbt-sum').textContent = d.did;
-      saveBtn.disabled = !(d.situation || d.thought || d.feelings.length || d.did);
+      saveBtn.disabled = !(d.situation && d.thought && d.feelings.length && d.did); // all four sections are required
     }
     function setCur(i, focusIt) {
       cur = i;
@@ -4902,7 +4902,12 @@
     });
     el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") close(); });
     function save() {
-      if (saveBtn.disabled) return;
+      if (saveBtn.disabled) {
+        // Enter / Save with something still empty: jump to the first section that needs an answer
+        var missing = !d.situation ? 0 : !d.thought ? 1 : !d.feelings.length ? 2 : 3;
+        setCur(missing);
+        return;
+      }
       var entry = { id: editing ? editing.id : uid(), at: editing ? editing.at : new Date().toISOString(),
         situation: d.situation, thought: d.thought, feelings: d.feelings.slice(), did: d.did };
       close();
