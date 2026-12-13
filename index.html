@@ -254,7 +254,6 @@
   /* ---------- menu page ---------- */
   .menu-row { cursor: pointer; }
   .set-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; cursor: pointer; }
-  .set-head { margin: 1.4rem 0 0.2rem; }
   .set-text small { display: block; margin-top: 0.15rem; color: var(--ink-faint); }
   .switch {
     appearance: none; -webkit-appearance: none; flex: 0 0 auto; position: relative; width: 2.8rem; height: 1.6rem; margin: 0;
@@ -966,15 +965,18 @@
     <div id="arrangeList"></div>
   </div>
 
+  <!-- PULSE CATEGORIES: which categories get a Day comparison chart -->
+  <div id="pulseCatsPage" hidden>
+    <p class="goals-intro">Switch on the categories you want a chart for under Overview. Switch one off to remove its chart.</p>
+    <div id="setPulseList"></div>
+  </div>
+
   <!-- SETTINGS: preferences kept on this device -->
   <div id="settingsPage" hidden>
     <label class="goal-row set-row">
       <span class="set-text">Task done sound<small>The chime when you tick a task. Applies to this device.</small></span>
       <input type="checkbox" class="switch" id="setSound">
     </label>
-    <div class="ov-section-label set-head">Day comparison charts</div>
-    <p class="goals-intro">Switch on the categories you want a chart for under Overview. Switch one off to remove its chart.</p>
-    <div id="setPulseList"></div>
   </div>
 
   <!-- HELP: user manual -->
@@ -2285,7 +2287,7 @@
       }).join("");
       return '<div class="ov-pulse-head"><div class="ov-section-label">Day comparison</div>' +
         '<div class="sb-more-wrap"><button type="button" class="schedule-icon-btn sb-more-btn" id="ovPulseMore" aria-label="Day comparison options" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>' +
-        '<div class="sb-more-menu" id="ovPulseMenu" role="menu" hidden><button type="button" role="menuitem" class="sb-more-item" id="ovPulseArrange">Arrange</button></div></div></div>' +
+        '<div class="sb-more-menu" id="ovPulseMenu" role="menu" hidden><button type="button" role="menuitem" class="sb-more-item" id="ovPulseArrange">Arrange</button><button type="button" role="menuitem" class="sb-more-item" id="ovPulseCats">Categories</button></div></div></div>' +
         (cards ? '<div class="wp-grid">' + cards + "</div>" : '<p class="wp-nothing">No time logged yet today.</p>');
     } finally { rowsCache = null; }
   }
@@ -2383,6 +2385,8 @@
       route = "routines";
     } else if (h === "data") {
       route = "data";
+    } else if (h === "pulsecats") {
+      route = "pulsecats";
     } else if (h === "arrange") {
       route = "arrange";
     } else if (h === "settings") {
@@ -2427,11 +2431,12 @@
     var isData = route === "data";
     var isSettings = route === "settings";
     var isArrange = route === "arrange";
+    var isPulseCats = route === "pulsecats";
     var isTrend = route === "trend";
     var isAbc = route === "abc";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings || isArrange;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings || isArrange || isPulseCats;
     document.getElementById("backHome").hidden = isScheduleBeta;
     // Overview has no title or back button: the tab bar is the way around
     document.querySelector("header.top .header-row").hidden = isOverview;
@@ -2445,6 +2450,7 @@
     document.getElementById("dataPage").hidden = !isData;
     document.getElementById("settingsPage").hidden = !isSettings;
     document.getElementById("arrangePage").hidden = !isArrange;
+    document.getElementById("pulseCatsPage").hidden = !isPulseCats;
     updateSyncPillVisibility();
     document.getElementById("trendPage").hidden = !isTrend;
     document.getElementById("abcPage").hidden = !isAbc;
@@ -2479,7 +2485,7 @@
   }
   function goHome() {
     // Arrange belongs to Overview
-    if (route === "arrange") { goToOverview(viewDate); return; }
+    if (route === "arrange" || route === "pulsecats") { goToOverview(viewDate); return; }
     // the detail page's back-chevron returns to Compare, not all the way
     // home — it's a drill-down from there, not its own top-level page
     if (route === "compareDetail") { goToCompare(); return; }
@@ -2501,13 +2507,17 @@
     if (route === "routines") { renderRoutines(); return; }
     if (route === "help") { renderHelpPage(); return; }
     if (route === "arrange") { renderArrange(); return; }
-    if (route === "settings") {
-      document.getElementById("pageTitle").textContent = "Settings";
-      document.getElementById("setSound").checked = soundOn();
+    if (route === "pulsecats") {
+      document.getElementById("pageTitle").textContent = "Chart categories";
       document.getElementById("setPulseList").innerHTML = pulseCatNames().map(function (n) {
         return '<label class="goal-row set-row"><span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(n) + '</span></span>' +
           '<input type="checkbox" class="switch set-pulse" data-cat="' + escapeHtml(n) + '"' + (pulseEnabled(n) ? " checked" : "") + ' aria-label="Chart for ' + escapeHtml(n) + '"></label>';
       }).join("");
+      return;
+    }
+    if (route === "settings") {
+      document.getElementById("pageTitle").textContent = "Settings";
+      document.getElementById("setSound").checked = soundOn();
       return;
     }
     if (route === "data") { document.getElementById("pageTitle").textContent = "Data"; return; }
@@ -2858,7 +2868,7 @@
       sec("bar-chart-2", "Overview", [
         "How much time each category took on a day, with your goals alongside.",
         "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
-        "<b>Day comparison</b> shows a chart for Work, Upskilling, Venture and Career, but only for the ones you have spent time on today, comparing today with your last logged day and recent average. The ⋯ next to its heading has <b>Arrange</b>: drag the charts up or down to set their order. In Menu → Settings you can switch a chart on or off for any category.",
+        "<b>Day comparison</b> shows a chart for the categories you pick (Work, Upskilling, Venture and Career to start), but only for the ones you have spent time on today, comparing today with your last logged day and recent average. The ⋯ next to its heading has <b>Arrange</b> and <b>Categories</b>. Arrange: drag the charts up or down to set their order. <b>Categories</b> lets you switch a chart on or off for any category.",
         "<b>Copy report</b> and <b>Download CSV</b> export the day."
       ]) +
       sec("brain", "ABC", [
@@ -5648,6 +5658,7 @@
     var more = ev.target.closest("#ovPulseMore"), menu = document.getElementById("ovPulseMenu");
     if (more) { menu.hidden = !menu.hidden; more.setAttribute("aria-expanded", !menu.hidden); return; }
     if (ev.target.closest("#ovPulseArrange")) { location.hash = "#arrange"; return; }
+    if (ev.target.closest("#ovPulseCats")) { location.hash = "#pulsecats"; return; }
   });
   document.addEventListener("click", function (ev) {
     var menu = document.getElementById("ovPulseMenu");
@@ -6163,7 +6174,7 @@
     document.getElementById("sideActions").hidden = route !== "schedulebeta";
     // Goals/Tasks/Categories/Compare/Chips/Trend/Day have no tab of their own —
     // they're reached through Menu, so anything else falls back to highlighting it.
-    var activeTab = route === "schedulebeta" ? "home" : route === "overview" || route === "arrange" ? "overview" : route === "abc" ? route : "menu";
+    var activeTab = route === "schedulebeta" ? "home" : route === "overview" || route === "arrange" || route === "pulsecats" ? "overview" : route === "abc" ? route : "menu";
     document.querySelectorAll("#tabbar .tab-btn").forEach(function (btn) {
       btn.classList.toggle("active", btn.dataset.tab === activeTab);
     });
