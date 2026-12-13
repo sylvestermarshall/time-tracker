@@ -582,6 +582,10 @@
   #tasklibList .task-dur-wrap:not(.has-avg) input.task-dur { padding-top: 0.6rem; padding-bottom: 0.6rem; }
   input.task-dur::placeholder { color: var(--ink-faint); -webkit-text-fill-color: var(--ink-faint); opacity: 0.7; font-weight: 400; }
   /* task editor */
+  .cg-opt { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.85rem 0.3rem; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+  .cg-opt .cg-name { flex: 1; }
+  .cg-opt svg { width: 1.1rem; height: 1.1rem; color: var(--accent); }
+  .cg-opt:active { background: var(--accent-soft); }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .sb-sheet-sub { font-size: 0.8rem; color: var(--ink-faint); margin-top: 0.1rem; }
   .field-err { color: var(--danger); font-size: 0.8rem; margin-top: 0.35rem; min-height: 1.1em; }
@@ -982,6 +986,7 @@
         <button type="button" class="dots-btn" id="hdrMore" aria-label="Category options" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>
         <div class="sb-more-menu cat-menu" id="hdrMenu" role="menu" hidden>
           <button type="button" role="menuitem" class="sb-more-item" data-act="rename-cat">Rename category</button>
+          <button type="button" role="menuitem" class="sb-more-item" data-act="group-cat">Colour group</button>
           <button type="button" role="menuitem" class="sb-more-item danger" data-act="delete-cat">Delete category</button>
         </div>
       </div>
@@ -1336,6 +1341,27 @@
   }
 
   var CAT_COLORS = ["#5865f2", "#f0b232", "#9b59b6", "#eb459e", "#3498db", "#23a55a", "#e67e22", "#949ba4"];
+  // Colour groups: predefined for now, kept in one place under stable ids so names/colours can become
+  // customisable later without touching category data (state.catGroups only stores category -> group id).
+  var COLOR_GROUPS = [
+    { id: "work",           name: "Blue – Work & Career",         color: "#3b82f6" },
+    { id: "learning",       name: "Purple – Learning & Growth",   color: "#9b59b6" },
+    { id: "health",         name: "Green – Health & Wellbeing",   color: "#23a55a" },
+    { id: "essentials",     name: "Yellow – Daily Essentials",    color: "#f0b232" },
+    { id: "responsibilities", name: "Orange – Responsibilities",  color: "#e67e22" },
+    { id: "relationships",  name: "Pink – Relationships",         color: "#eb459e" },
+    { id: "recreation",     name: "Cyan – Recreation",            color: "#22b8cf" },
+    { id: "other",          name: "Grey – Other",                 color: "#a0a4ad" }
+  ];
+  var NO_GROUP_COLOR = "#6d7078"; // categories without a group: neutral grey
+  function colorGroupById(id) {
+    for (var i = 0; i < COLOR_GROUPS.length; i++) if (COLOR_GROUPS[i].id === id) return COLOR_GROUPS[i];
+    return null;
+  }
+  function categoryGroup(cat) { return colorGroupById(state.catGroups[cat]); }
+  function categoryGroupColor(cat) { var g = categoryGroup(cat); return g ? g.color : NO_GROUP_COLOR; }
+  // a task takes the colour of the category it's saved under
+  function taskGroupColor(task) { return categoryGroupColor(state.taskCatalog[task] || ""); }
   function catColor(name) {
     var list = state.categories.length ? state.categories : [];
     var i = list.indexOf(name);
@@ -1390,7 +1416,7 @@
   // ---------- state ----------
   function emptyState() {
     return {
-      entries: [], categories: [], goals: {}, goalKinds: {}, taskDefaultDur: {}, taskCatalog: {},
+      entries: [], categories: [], goals: {}, goalKinds: {}, catGroups: {}, taskDefaultDur: {}, taskCatalog: {},
       // when each taskCatalog[k] value was last set — taskCatalog itself is
       // otherwise merged by plain Object.assign (last object wins per key),
       // which has no concept of "newer" and will happily let a stale
@@ -1418,6 +1444,7 @@
       deletedTaskCatalog: {}, taskCatalogRevivals: {},
       deletedGoals: {}, goalRevivals: {},
       deletedGoalKinds: {}, goalKindRevivals: {},
+      deletedCatGroups: {}, catGroupRevivals: {},
       deletedTaskDefaultDur: {}, taskDefaultDurRevivals: {},
       abcNotes: [], deletedAbc: {},
       scheduleBetaByDate: normalizeScheduleBetaByDate({}, null)
@@ -1590,6 +1617,8 @@
     var goalRevivals = parseTimestamps(raw.goalRevivals, false);
     var deletedGoalKinds = parseTimestamps(raw.deletedGoalKinds, true);
     var goalKindRevivals = parseTimestamps(raw.goalKindRevivals, false);
+    var deletedCatGroups = parseTimestamps(raw.deletedCatGroups, true);
+    var catGroupRevivals = parseTimestamps(raw.catGroupRevivals, false);
     var deletedTaskDefaultDur = parseTimestamps(raw.deletedTaskDefaultDur, true);
     var taskDefaultDurRevivals = parseTimestamps(raw.taskDefaultDurRevivals, false);
     var deletedAbc = parseTimestamps(raw.deletedAbc, true);
@@ -1597,6 +1626,7 @@
     function categoryAllowed(name) { return tombstoneAllowed(deletedCategories, categoryRevivals, name); }
     function taskCatalogAllowed(task) { return tombstoneAllowed(deletedTaskCatalog, taskCatalogRevivals, task); }
     function goalAllowed(cat) { return tombstoneAllowed(deletedGoals, goalRevivals, cat); }
+    function catGroupAllowed(cat) { return tombstoneAllowed(deletedCatGroups, catGroupRevivals, cat); }
     function goalKindAllowed(cat) { return tombstoneAllowed(deletedGoalKinds, goalKindRevivals, cat); }
     function taskDefaultDurAllowed(k) { return tombstoneAllowed(deletedTaskDefaultDur, taskDefaultDurRevivals, k); }
 
@@ -1668,6 +1698,14 @@
         if (k && raw.goalKinds[k] === "limit" && goalKindAllowed(k)) goalKinds[k] = "limit";
       });
     }
+    // optional colour group per category: category name -> group id (ids stay as-is even if unknown, so future groups survive)
+    var catGroups = {};
+    if (raw.catGroups && typeof raw.catGroups === "object") {
+      Object.keys(raw.catGroups).forEach(function (k) {
+        var v = raw.catGroups[k];
+        if (k && typeof v === "string" && v && catGroupAllowed(k)) catGroups[k] = v;
+      });
+    }
     // per-task default duration, keyed "category\ntask" — how long this task
     // normally takes, prefilled as Schedule Beta's insert-form Duration the
     // moment you pick the task
@@ -1731,7 +1769,7 @@
 
     return {
       entries: entries, categories: Object.keys(catSet).sort(),
-      goals: goals, goalKinds: goalKinds, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
+      goals: goals, goalKinds: goalKinds, catGroups: catGroups, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
       chips: chips, routines: routines, suggest: suggest, aside: aside, pulseOrder: pulseOrder, pulseCats: pulseCats,
       deletedIds: deletedIds,
@@ -1739,6 +1777,7 @@
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
+      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       scheduleBetaByDate: normalizeScheduleBetaByDate(raw.scheduleBetaByDate, raw.scheduleBeta)
@@ -1767,6 +1806,8 @@
     var goalRevivals = mergeTimestamps(a.goalRevivals, b.goalRevivals);
     var deletedGoalKinds = mergeTimestamps(a.deletedGoalKinds, b.deletedGoalKinds);
     var goalKindRevivals = mergeTimestamps(a.goalKindRevivals, b.goalKindRevivals);
+    var deletedCatGroups = mergeTimestamps(a.deletedCatGroups, b.deletedCatGroups);
+    var catGroupRevivals = mergeTimestamps(a.catGroupRevivals, b.catGroupRevivals);
     var deletedTaskDefaultDur = mergeTimestamps(a.deletedTaskDefaultDur, b.deletedTaskDefaultDur);
     var taskDefaultDurRevivals = mergeTimestamps(a.taskDefaultDurRevivals, b.taskDefaultDurRevivals);
     var deletedAbc = mergeTimestamps(a.deletedAbc, b.deletedAbc);
@@ -1823,6 +1864,7 @@
       categories: uniq((a.categories || []).concat(b.categories || [])),
       goals: Object.assign({}, a.goals, b.goals),
       goalKinds: Object.assign({}, a.goalKinds, b.goalKinds),
+      catGroups: Object.assign({}, a.catGroups, b.catGroups),
       taskDefaultDur: Object.assign({}, a.taskDefaultDur, b.taskDefaultDur),
       taskCatalog: mergeTaskCatalog(a.taskCatalog, b.taskCatalog, a.taskCatalogUpdatedAt, b.taskCatalogUpdatedAt),
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
@@ -1831,6 +1873,7 @@
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
+      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       routines: routines,
@@ -3334,6 +3377,34 @@
     syncSheetHistory(true);
     if (window.lucide) lucide.createIcons();
     input.focus();
+  }
+  // pick (or clear) a category's colour group; every task in it inherits the colour
+  function openGroupPicker(cat) {
+    if (sbQuickEl) return;
+    var cur = state.catGroups[cat] || "";
+    var opt = function (id, name, color) {
+      return '<button type="button" class="cg-opt' + (id === cur ? " on" : "") + '" data-group="' + id + '">' +
+        '<span class="cat-sq" style="background:' + color + '"></span><span class="cg-name">' + escapeHtml(name) + "</span>" +
+        (id === cur ? '<i data-lucide="check"></i>' : "") + "</button>";
+    };
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet">' +
+      '<div class="sb-sheet-head"><div><div class="sb-sheet-title">Colour group</div><div class="sb-sheet-sub">' + escapeHtml(cat) + "</div></div>" +
+        '<button type="button" class="iconbtn sbc-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+      COLOR_GROUPS.map(function (g) { return opt(g.id, g.name, g.color); }).join("") +
+      opt("", "No group (neutral grey)", NO_GROUP_COLOR) + "</div>";
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".sbc-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
+      var b = ev.target.closest("[data-group]");
+      if (!b) return;
+      closeQuickAdd();
+      if (b.dataset.group !== cur) setCategoryGroup(cat, b.dataset.group);
+    });
+    document.body.appendChild(el);
+    sbQuickEl = el;
+    syncSheetHistory(true);
+    if (window.lucide) lucide.createIcons();
   }
   // a task name is unique across the catalog (a task belongs to one category), ignoring case and outer spaces
   function taskNameError(name, exceptTask) {
@@ -5322,6 +5393,12 @@
       return s;
     });
   }
+  function setCategoryGroup(category, groupId) {
+    queueMutation(function (s) {
+      setTombstoned(s, "catGroups", "deletedCatGroups", "catGroupRevivals", category, groupId || undefined);
+      return s;
+    });
+  }
   function setGoalKind(category, kind) {
     queueMutation(function (s) {
       setTombstoned(s, "goalKinds", "deletedGoalKinds", "goalKindRevivals", category, kind === "limit" ? "limit" : undefined);
@@ -5444,6 +5521,13 @@
       if (oldName in s.goals) { s.goals[target] = s.goals[oldName]; delete s.goals[oldName]; }
       s.goalKinds = Object.assign({}, s.goalKinds);
       if (oldName in s.goalKinds) { s.goalKinds[target] = s.goalKinds[oldName]; delete s.goalKinds[oldName]; }
+      s.catGroups = Object.assign({}, s.catGroups);
+      if (oldName in s.catGroups) {
+        var movedGroup = s.catGroups[oldName];
+        setTombstoned(s, "catGroups", "deletedCatGroups", "catGroupRevivals", oldName, undefined);
+        // an existing group on the merge-target category wins; otherwise the renamed one carries over
+        if (!(target in s.catGroups)) setTombstoned(s, "catGroups", "deletedCatGroups", "catGroupRevivals", target, movedGroup);
+      }
       var newTaskDefaultDur = {};
       Object.keys(s.taskDefaultDur).forEach(function (k) {
         var pd = k.split("\n"), kcd = pd[0], ktd = pd.slice(1).join("\n");
@@ -5501,6 +5585,7 @@
       s.taskCatalog = newCatalog;
       s.goals = Object.assign({}, s.goals); delete s.goals[name];
       s.goalKinds = Object.assign({}, s.goalKinds); delete s.goalKinds[name];
+      if (name in s.catGroups) setTombstoned(s, "catGroups", "deletedCatGroups", "catGroupRevivals", name, undefined);
       // tombstone so this delete survives the pull-and-merge that runs before
       // every sync push, even if the gist still has the pre-delete category
       s.deletedCategories = Object.assign({}, s.deletedCategories);
@@ -6530,6 +6615,8 @@
         var shown = findCaseInsensitive(state.categories, catDetail) || catDetail;
         location.replace("#category/" + encodeURIComponent(shown));
       });
+    } else if (act.dataset.act === "group-cat") {
+      openGroupPicker(oldName);
     } else if (act.dataset.act === "delete-cat") {
       openDeleteCatModal(oldName);
     }
