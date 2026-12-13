@@ -610,6 +610,47 @@
   #tasklibList .cg-row .wp-info-btn.cat-count { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.2rem; color: var(--ink-faint); white-space: nowrap; border-radius: 6px; }
   #tasklibList .cg-row .wp-info-btn.cat-count:hover { color: var(--ink); }
   #tasklibList .cg-row .wp-info { cursor: default; left: auto; right: 3.2rem; width: max-content; max-width: min(18rem, calc(100% - 1.5rem)); }
+  /* ---------- CBT ---------- */
+  .cbt-sec { border-bottom: 1px solid var(--line); }
+  .cbt-sec-h { display: flex; align-items: baseline; gap: 0.8rem; width: 100%; padding: 0.85rem 0.1rem; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+  .cbt-lbl { flex: 0 0 auto; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); min-width: 5.5rem; }
+  .cbt-sec.active .cbt-lbl { color: var(--accent); }
+  .cbt-sum { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 0.95rem; }
+  .cbt-sec.active .cbt-sum { display: none; }
+  .cbt-sum:empty::before { content: "—"; color: var(--ink-faint); }
+  .cbt-body { padding: 0 0 1rem; }
+  .cbt-body[hidden] { display: none; }
+  .cbt-body textarea { width: 100%; min-height: 3.2rem; resize: none; margin-top: 0.6rem; font: inherit; font-size: 0.95rem; }
+  .cbt-sugs { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+  .cbt-sugs .chip { white-space: normal; text-align: left; border-radius: 12px; max-width: 100%; }
+  .cbt-sugs:empty { display: none; }
+  .cbt-next { margin-top: 0.9rem; width: 100%; }
+  .cbt-card-btn { margin-top: 0.35rem; align-self: flex-start; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 0.78rem; font-weight: 700; padding: 0.2rem 0.7rem; border-radius: 999px; cursor: pointer; }
+  .cbt-log-btn { margin-top: 0.4rem; }
+  .cbt-date { margin: 1.3rem 0 0.4rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
+  .cbt-tools { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.4rem; }
+  .cbt-tools select { flex: 1; max-width: 22rem; font: inherit; font-size: 0.9rem; background: var(--field); color: var(--ink); border: 1px solid var(--field); border-radius: var(--radius-control); padding: 0.5rem 0.7rem; }
+  .cbt-card { border-bottom: 1px solid var(--line); padding: 0.75rem 0.1rem; cursor: pointer; }
+  .cbt-card-top { display: flex; align-items: baseline; gap: 0.7rem; }
+  .cbt-time { font-family: "JetBrains Mono", monospace; font-size: 0.82rem; color: var(--ink-faint); flex: 0 0 auto; }
+  .cbt-sit { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .cbt-feel { color: var(--ink-soft); font-size: 0.85rem; margin: 0.2rem 0 0 3.5rem; }
+  .cbt-more { display: none; margin: 0.6rem 0 0 3.5rem; font-size: 0.9rem; }
+  .cbt-card.open .cbt-more { display: block; }
+  .cbt-more b { display: block; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); margin-top: 0.5rem; }
+  .cbt-more .cbt-acts { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
+  .cbt-table { display: none; width: 100%; border-collapse: collapse; }
+  .cbt-table th { text-align: left; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); }
+  .cbt-table td { vertical-align: top; padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; font-size: 0.92rem; }
+  .cbt-table td.cbt-t-sit .cbt-time { display: block; margin-bottom: 0.15rem; }
+  .cbt-table .sb-more-wrap { position: relative; }
+  @media (min-width: 760px) { .cbt-table { display: table; } .cbt-card { display: none; } }
+  .cbt-trig { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); position: relative; }
+  .cbt-trig-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
+  .cbt-trig-chips .chip { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .cbt-trig-chips .cbt-x { border: 0; background: none; color: var(--ink-faint); font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 0 0.1rem; }
+  .cbt-trig-add { display: flex; gap: 0.5rem; }
+  .cbt-trig-add .input-clear-wrap { flex: 1; position: relative; }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .sb-sheet-sub { font-size: 0.8rem; color: var(--ink-faint); margin-top: 0.1rem; }
   .field-err { color: var(--danger); font-size: 0.8rem; margin-top: 0.35rem; min-height: 1.1em; }
@@ -1092,6 +1133,12 @@
 
 
   <!-- TREND: one category's daily total across a custom date range -->
+  <!-- CBT JOURNAL -->
+  <div id="cbtPage" hidden>
+    <button type="button" class="sb-fab" id="cbtFab"><i data-lucide="plus"></i><span>New entry</span></button>
+    <div id="cbtBody"></div>
+  </div>
+
   <div id="trendPage" hidden>
     <div id="trendBody"></div>
   </div>
@@ -1502,6 +1549,7 @@
       colorGroups: {}, deletedColorGroups: {},
       deletedTaskDefaultDur: {}, taskDefaultDurRevivals: {},
       abcNotes: [], deletedAbc: {},
+      cbtEntries: [], deletedCbt: {},
       scheduleBetaByDate: normalizeScheduleBetaByDate({}, null)
     };
   }
@@ -1522,7 +1570,7 @@
   // SCHEDULE_BETA_MIN_SIZE (or however far it has grown)
   // so there's always room to tap into.
   function blankScheduleBetaRow() {
-    return { time: "", text: "", category: "", plannedMin: null, done: "", loggedEntryId: "", updatedAt: new Date(0).toISOString() };
+    return { time: "", text: "", category: "", plannedMin: null, done: "", loggedEntryId: "", cbt: "", updatedAt: new Date(0).toISOString() };
   }
   function emptyScheduleBetaDay(size) {
     var out = [];
@@ -1553,6 +1601,8 @@
         // id of the real entries[] row this one logged when last marked done
         // on time, if any — so un-checking it can remove that same entry
         loggedEntryId: r && typeof r.loggedEntryId === "string" ? r.loggedEntryId : "",
+        // one-time CBT reminder for this very task (an id; "" = none) — travels with the row
+        cbt: r && typeof r.cbt === "string" ? r.cbt : "",
         updatedAt: r && r.updatedAt && !isNaN(new Date(r.updatedAt)) ? new Date(r.updatedAt).toISOString() : new Date(0).toISOString()
       });
     }
@@ -1677,6 +1727,7 @@
     var deletedTaskDefaultDur = parseTimestamps(raw.deletedTaskDefaultDur, true);
     var taskDefaultDurRevivals = parseTimestamps(raw.taskDefaultDurRevivals, false);
     var deletedAbc = parseTimestamps(raw.deletedAbc, true);
+    var deletedCbt = parseTimestamps(raw.deletedCbt, true);
 
     function categoryAllowed(name) { return tombstoneAllowed(deletedCategories, categoryRevivals, name); }
     function taskCatalogAllowed(task) { return tombstoneAllowed(deletedTaskCatalog, taskCatalogRevivals, task); }
@@ -1726,6 +1777,20 @@
       };
     }).filter(function (n) { return !deletedAbc[n.id] || new Date(n.updatedAt) > new Date(deletedAbc[n.id]); });
     abcNotes.sort(function (a, b) { return new Date(a.createdAt) - new Date(b.createdAt); });
+    // CBT journal entries: situation / thought / feelings / what I did, stamped when saved
+    var cbtEntries = (Array.isArray(raw.cbtEntries) ? raw.cbtEntries : []).filter(function (n) { return n && typeof n === "object"; }).map(function (n) {
+      var at = n.at && !isNaN(new Date(n.at)) ? new Date(n.at).toISOString() : new Date().toISOString();
+      return {
+        id: n.id || uid(),
+        at: at,
+        situation: typeof n.situation === "string" ? n.situation.trim() : "",
+        thought: typeof n.thought === "string" ? n.thought.trim() : "",
+        feelings: Array.isArray(n.feelings) ? n.feelings.filter(function (f) { return typeof f === "string" && f; }) : [],
+        did: typeof n.did === "string" ? n.did.trim() : "",
+        updatedAt: n.updatedAt && !isNaN(new Date(n.updatedAt)) ? new Date(n.updatedAt).toISOString() : at
+      };
+    }).filter(function (n) { return !deletedCbt[n.id] || new Date(n.updatedAt) > new Date(deletedCbt[n.id]); });
+    cbtEntries.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
 
     var catSet = {};
     var rawCats = Array.isArray(raw.categories) ? raw.categories : (Array.isArray(raw.types) ? raw.types : []);
@@ -1796,7 +1861,7 @@
     var chips = {};
     Object.keys(raw.chips && typeof raw.chips === "object" ? raw.chips : {}).forEach(function (k) {
       var c = raw.chips[k];
-      if (c && /^(tasks|categories)\n./.test(k)) chips[k] = { o: +c.o || 0, at: String(c.at || ""), gone: !!c.gone };
+      if (c && /^(tasks|categories|feelings|cbttrig)\n./.test(k)) chips[k] = { o: +c.o || 0, at: String(c.at || ""), gone: !!c.gone };
     });
 
     var suggest = {};
@@ -1845,7 +1910,7 @@
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
       deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt, colorGroups: colorGroups, deletedColorGroups: deletedColorGroups,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
-      abcNotes: abcNotes, deletedAbc: deletedAbc,
+      abcNotes: abcNotes, deletedAbc: deletedAbc, cbtEntries: cbtEntries, deletedCbt: deletedCbt,
       scheduleBetaByDate: normalizeScheduleBetaByDate(raw.scheduleBetaByDate, raw.scheduleBeta)
     };
   }
@@ -1884,6 +1949,13 @@
     var deletedTaskDefaultDur = mergeTimestamps(a.deletedTaskDefaultDur, b.deletedTaskDefaultDur);
     var taskDefaultDurRevivals = mergeTimestamps(a.taskDefaultDurRevivals, b.taskDefaultDurRevivals);
     var deletedAbc = mergeTimestamps(a.deletedAbc, b.deletedAbc);
+    var deletedCbt = mergeTimestamps(a.deletedCbt, b.deletedCbt);
+    var cbtById = {};
+    (a.cbtEntries || []).concat(b.cbtEntries || []).forEach(function (n) {
+      var cur = cbtById[n.id];
+      if (!cur || new Date(n.updatedAt || n.at) > new Date(cur.updatedAt || cur.at)) cbtById[n.id] = n;
+    });
+    var cbtEntries = Object.keys(cbtById).map(function (k) { return cbtById[k]; });
 
     var byId = {};
     (a.entries || []).concat(b.entries || []).forEach(function (e) {
@@ -1949,7 +2021,7 @@
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
       deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt, colorGroups: colorGroupsMerged, deletedColorGroups: deletedColorGroups,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
-      abcNotes: abcNotes, deletedAbc: deletedAbc,
+      abcNotes: abcNotes, deletedAbc: deletedAbc, cbtEntries: cbtEntries, deletedCbt: deletedCbt,
       routines: routines,
       scheduleBetaByDate: mergeScheduleBetaByDate(a.scheduleBetaByDate, b.scheduleBetaByDate)
     });
@@ -2592,6 +2664,8 @@
       route = "settings";
     } else if (h === "help") {
       route = "help";
+    } else if (h === "cbt") {
+      route = "cbt";
     } else if (h === "trend") {
       route = "trend";
     } else if (h === "abc") {
@@ -2632,10 +2706,11 @@
     var isPulseCats = route === "pulsecats";
     var isChatgpt = route === "chatgpt";
     var isTrend = route === "trend";
+    var isCbt = route === "cbt";
     var isAbc = route === "abc";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isRoutines || isSettings || isArrange || isPulseCats || isChatgpt;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isCbt || isAbc || isScheduleBeta || isHelp || isRoutines || isSettings || isArrange || isPulseCats || isChatgpt;
     document.getElementById("backHome").hidden = isScheduleBeta || isMenu;
     // Overview has no title or back button: the tab bar is the way around
     document.querySelector("header.top .header-row").hidden = isOverview;
@@ -2658,6 +2733,7 @@
     document.getElementById("chatgptPage").hidden = !isChatgpt;
     updateSyncPillVisibility();
     document.getElementById("trendPage").hidden = !isTrend;
+    document.getElementById("cbtPage").hidden = !isCbt;
     document.getElementById("abcPage").hidden = !isAbc;
     document.getElementById("scheduleBetaPage").hidden = !isScheduleBeta;
     document.getElementById("comparePage").hidden = !isCompare;
@@ -2671,6 +2747,7 @@
     function goToOverview(dayK) { location.hash = "#overview/" + (dayK || todayKey()); }
   function goToGoals() { location.hash = "#goals"; }
   function goToCategories() { location.hash = "#categories"; }
+  function goToCbt() { location.hash = "#cbt"; }
   var cgReturn = "#categories"; // where the back arrow on Manage colour groups goes
   function goToColorGroups() { location.hash = "#colorgroups"; }
   var catDetail = "", catListScroll = 0;
@@ -2697,6 +2774,7 @@
     // Arrange belongs to Overview
     if (route === "arrange" || route === "pulsecats") { goToOverview(viewDate); return; }
     if (route === "category") { goToCategories(); return; }
+    if (route === "cbt") { goToMenu(); return; }
     if (route === "colorgroups") { location.hash = cgReturn || "#categories"; cgReturn = "#categories"; return; }
     // the detail page's back-chevron returns to Compare, not all the way
     // home — it's a drill-down from there, not its own top-level page
@@ -2739,6 +2817,7 @@
       return;
     }
     if (route === "trend") { renderTrend(); return; }
+    if (route === "cbt") { renderCbtPage(); return; }
     if (route === "abc") { renderAbcPage(); return; }
     if (route === "schedulebeta") { renderScheduleBetaPage(); return; }
     if (route === "compare") { renderCompare(); return; }
@@ -3075,7 +3154,8 @@
     [
       { act: "menu-compare", icon: "git-compare", label: "Compare days", go: goToCompare },
       { act: "menu-trend", icon: "trending-up", label: "Category trends", go: goToTrend },
-      { act: "menu-chatgpt", icon: "message-square", label: "ChatGPT reports", go: goToChatgpt }
+      { act: "menu-chatgpt", icon: "message-square", label: "ChatGPT reports", go: goToChatgpt },
+      { act: "menu-cbt", icon: "clipboard-list", label: "CBT journal", go: goToCbt }
     ],
     [
       { act: "menu-settings", icon: "settings", label: "Settings", go: goToSettings },
@@ -3141,6 +3221,11 @@
         "<b>Later</b>: tasks with no time, listed under the timed ones. Tap one and give it a time to move it into place.",
         "<b>Sleep</b>: a task in the category “Sleep” carries past midnight, and the whole night counts on the day you wake up.",
         "Use the arrows or the date picker for other days. Each day has its own list."
+      ]) +
+      sec("clipboard-list", "CBT journal", [
+        "<b>Menu → CBT journal</b> keeps your entries: Situation, Thought, Feelings and What I did. <b>New entry</b> starts one; tap a section to go back and change it.",
+        "<b>Show CBT for these tasks</b> (bottom of the journal): when you log one of those tasks, a <b>Log CBT</b> option appears. It is optional.",
+        "On a planned task, <b>⋯ → Set CBT reminder</b> puts a <b>Log CBT</b> button on its card once it is the next task. The reminder clears when you save the entry."
       ]) +
       sec("bookmark", "Saved: set-aside tasks and routines", [
         "<b>Saved</b> (under the tasks) holds two things: tasks you set aside, and your routines.",
@@ -4266,6 +4351,7 @@
       });
     wireTaskAc(taskEl, editBox.querySelector("." + prefix + "-task-ac"), function (name, cat) {
       taskEl.value = name;
+      syncCbtBtn();
       if (cat) catEl.value = cat;
       fillScheduleBetaDefaultDur(editBox, prefix, name, cat || catEl.value);
       // a saved task already knows its category — in the new-task sheet that's
@@ -4281,6 +4367,16 @@
       catEl.value = state.taskCatalog[name];
       fillScheduleBetaDefaultDur(editBox, prefix, name, catEl.value);
     });
+    // a task from "Show CBT for these tasks": offer Log CBT right under the field (optional, never in the way)
+    var cbtBtn = document.createElement("button");
+    cbtBtn.type = "button"; cbtBtn.className = "btn btn-ghost btn-small cbt-log-btn"; cbtBtn.hidden = true; cbtBtn.textContent = "Log CBT";
+    editBox.querySelector("." + prefix + "-task-ac").after(cbtBtn);
+    var syncCbtBtn = function () { cbtBtn.hidden = !cbtMatches(taskEl.value); };
+    taskEl.addEventListener("input", syncCbtBtn);
+    taskEl.addEventListener("change", syncCbtBtn);
+    cbtBtn.addEventListener("pointerdown", function (ev) { ev.preventDefault(); }); // keep the field's autocomplete state
+    cbtBtn.addEventListener("click", function () { openCbtForm({ situation: taskEl.value.trim() }); });
+    syncCbtBtn();
     // Enter on an empty task field still moves on; Enter on category saves
     taskEl.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter" && !ev.defaultPrevented) { ev.preventDefault(); catEl.focus(); }
@@ -4330,6 +4426,7 @@
       if (wasBlank && topAfter && topAfter !== topBefore) {
         showTaskAddedToast({ time: t3, text: text, category: category }, scheduleBetaViewDate, topAfter);
       }
+      offerCbtToast(text);
   }
 
   // ---------- quick add: swipe up on "Add task" (desktop: double-click) ----------
@@ -4342,6 +4439,114 @@
     sbQuickEl.remove();
     sbQuickEl = null;
     if (!keepHistory) syncSheetHistory(false);
+  }
+  // the chip behaviours Quick add has always had — "+ Add" turns into a text box, long-press shows ×
+  // and lets you drag to reorder (mouse: drag straight away) — as one reusable piece.
+  // cfg: chipHtml(name, kind), placeholder(kind), create(kind, typed) -> name (saves it), onCreated(kind, name, chipEl)
+  function makeChipEditor(root, cfg) {
+    var press = null, swallow = false;
+    function startAdd(btn) {
+      var box = btn.parentNode, kind = box.dataset.kind;
+      var input = document.createElement("input");
+      input.type = "text";
+      input.className = "sbq-new";
+      input.placeholder = cfg.placeholder(kind);
+      input.setAttribute("enterkeyhint", "done");
+      input.autocomplete = "off";
+      btn.hidden = true;
+      box.appendChild(input);
+      input.focus();
+      input.scrollIntoView({ block: "nearest" });
+      input.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape") input.value = "";
+        if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); input.blur(); }
+      });
+      input.addEventListener("blur", function () {
+        var v = input.value.trim().replace(/\s+/g, " ");
+        input.remove();
+        btn.hidden = false;
+        if (!v) return;
+        var existing = findCaseInsensitive(chipNames(kind), v);
+        if (existing) {
+          // already there: just point at it (the CBT form selects it)
+          var ex = box.querySelector('.chip[data-name="' + existing.replace(/"/g, '\\"') + '"]');
+          if (cfg.onCreated && ex) cfg.onCreated(kind, existing, ex, true);
+          return;
+        }
+        var name = cfg.create(kind, v);
+        if (!name) return;
+        btn.insertAdjacentHTML("beforebegin", cfg.chipHtml(name, kind));
+        if (cfg.onCreated) cfg.onCreated(kind, name, btn.previousElementSibling, false);
+      });
+    }
+    function disarm() {
+      root.querySelectorAll(".chip.editing").forEach(function (c) {
+        c.classList.remove("editing", "dragging");
+        var x = c.querySelector(".chip-x");
+        if (x) x.remove();
+      });
+    }
+    function arm() {
+      if (!press || press.armed) return;
+      disarm();
+      press.armed = true;
+      swallow = true;
+      press.chip.classList.add("editing");
+      press.chip.insertAdjacentHTML("beforeend", '<span class="chip-x" role="button" aria-label="Delete chip">&times;</span>');
+      if (navigator.vibrate) navigator.vibrate(15);
+    }
+    root.addEventListener("pointerdown", function (ev) {
+      swallow = false;
+      var chip = ev.target.closest(".chip[data-name]");
+      if (!chip || ev.target.closest(".chip-x") || ev.button) return;
+      if (!chip.parentNode.classList.contains("sbq-chips") || !chip.parentNode.dataset.kind) return;
+      press = { chip: chip, x: ev.clientX, y: ev.clientY, mouse: ev.pointerType === "mouse", armed: false, moved: false };
+      press.timer = setTimeout(arm, 450);
+    });
+    function onMove(ev) {
+      if (!press) return;
+      if (!press.moved) {
+        if (Math.abs(ev.clientX - press.x) < 8 && Math.abs(ev.clientY - press.y) < 8) return;
+        // a finger moving before the hold is up is a scroll, not a drag
+        if (!press.armed && !press.mouse) { endPress(); return; }
+        arm();
+        press.moved = true;
+        press.chip.classList.add("dragging");
+      }
+      var over = document.elementFromPoint(ev.clientX, ev.clientY);
+      over = over && over.closest(".chip[data-name]");
+      if (!over || over === press.chip || over.parentNode !== press.chip.parentNode) return;
+      var after = press.chip.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
+      over.parentNode.insertBefore(press.chip, after ? over.nextSibling : over);
+    }
+    function endPress() {
+      if (!press) return;
+      clearTimeout(press.timer);
+      var p = press;
+      press = null;
+      if (!p.moved) return;
+      var box = p.chip.parentNode;
+      disarm();
+      orderChips(box.dataset.kind, Array.prototype.map.call(box.querySelectorAll(".chip[data-name]"), function (c) { return c.dataset.name; }));
+    }
+    function holdScroll(ev) { if (press && press.armed) ev.preventDefault(); }
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", endPress);
+    document.addEventListener("pointercancel", endPress);
+    root.addEventListener("touchmove", holdScroll, { passive: false });
+    root.addEventListener("contextmenu", function (ev) { if (ev.target.closest(".chip")) ev.preventDefault(); });
+    return {
+      startAdd: startAdd, disarm: disarm,
+      takeSwallow: function () { var w = swallow; swallow = false; return w; },
+      editing: function () { return !!root.querySelector(".chip.editing"); },
+      cleanup: function () {
+        if (press) clearTimeout(press.timer);
+        press = null;
+        document.removeEventListener("pointermove", onMove);
+        document.removeEventListener("pointerup", endPress);
+        document.removeEventListener("pointercancel", endPress);
+      }
+    };
   }
   function openQuickAdd() {
     if (sbQuickEl) return;
@@ -4406,99 +4611,19 @@
       finish(cat);
     }
     function setTime(v) { timeEl.value = v; timeEl.blur(); if (picked && (pickedCat || state.taskCatalog[picked])) advance(); }
-    // the "+ Add" chip turns into a text box; Enter or tapping away creates it
-    function startAdd(btn) {
-      var box = btn.parentNode, kind = box.dataset.kind;
-      var input = document.createElement("input");
-      input.type = "text";
-      input.className = "sbq-new";
-      input.placeholder = kind === "tasks" ? "New task" : "New category";
-      input.setAttribute("enterkeyhint", "done");
-      input.autocomplete = "off";
-      btn.hidden = true;
-      box.appendChild(input);
-      input.focus();
-      input.scrollIntoView({ block: "nearest" });
-      input.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape") input.value = "";
-        if (ev.key === "Enter" || ev.key === "Escape") { ev.preventDefault(); input.blur(); }
-      });
-      input.addEventListener("blur", function () {
-        var v = input.value.trim().replace(/\s+/g, " ");
-        input.remove();
-        btn.hidden = false;
-        if (!v || findCaseInsensitive(chipNames(kind), v)) return;
+    // "+ Add" chips and long-press delete / drag-reorder: shared with the CBT form
+    var chipEd = makeChipEditor(el, {
+      chipHtml: chipHtml,
+      placeholder: function (kind) { return kind === "tasks" ? "New task" : "New category"; },
+      create: function (kind, v) {
         var name = findCaseInsensitive(kind === "tasks" ? allTaskNames() : manageableCategories(), v) || v;
         if (kind === "categories") addCategoryOnly(name);
         addChip(kind, name);
-        btn.insertAdjacentHTML("beforebegin", chipHtml(name, kind));
-      });
-    }
-    // long-press a chip: an x appears to delete it, and it can be dragged to
-    // reorder (with a mouse, dragging works straight away)
-    var press = null, swallow = false;
-    function disarm() {
-      el.querySelectorAll(".chip.editing").forEach(function (c) {
-        c.classList.remove("editing", "dragging");
-        var x = c.querySelector(".chip-x");
-        if (x) x.remove();
-      });
-    }
-    function arm() {
-      if (!press || press.armed) return;
-      disarm();
-      press.armed = true;
-      swallow = true;
-      press.chip.classList.add("editing");
-      press.chip.insertAdjacentHTML("beforeend", '<span class="chip-x" role="button" aria-label="Delete chip">&times;</span>');
-      if (navigator.vibrate) navigator.vibrate(15);
-    }
-    el.addEventListener("pointerdown", function (ev) {
-      swallow = false;
-      var chip = ev.target.closest(".chip[data-name]");
-      if (!chip || ev.target.closest(".chip-x") || ev.button) return;
-      press = { chip: chip, x: ev.clientX, y: ev.clientY, mouse: ev.pointerType === "mouse", armed: false, moved: false };
-      press.timer = setTimeout(arm, 450);
-    });
-    function onMove(ev) {
-      if (!press) return;
-      if (!press.moved) {
-        if (Math.abs(ev.clientX - press.x) < 8 && Math.abs(ev.clientY - press.y) < 8) return;
-        // a finger moving before the hold is up is a scroll, not a drag
-        if (!press.armed && !press.mouse) { endPress(); return; }
-        arm();
-        press.moved = true;
-        press.chip.classList.add("dragging");
+        return name;
       }
-      var over = document.elementFromPoint(ev.clientX, ev.clientY);
-      over = over && over.closest(".chip[data-name]");
-      if (!over || over === press.chip || over.parentNode !== press.chip.parentNode) return;
-      var after = press.chip.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
-      over.parentNode.insertBefore(press.chip, after ? over.nextSibling : over);
-    }
-    function endPress() {
-      if (!press) return;
-      clearTimeout(press.timer);
-      var p = press;
-      press = null;
-      if (!p.moved) return;
-      var box = p.chip.parentNode;
-      disarm();
-      orderChips(box.dataset.kind, Array.prototype.map.call(box.querySelectorAll(".chip[data-name]"), function (c) { return c.dataset.name; }));
-    }
-    function holdScroll(ev) { if (press && press.armed) ev.preventDefault(); }
-    document.addEventListener("pointermove", onMove);
-    document.addEventListener("pointerup", endPress);
-    document.addEventListener("pointercancel", endPress);
-    el.addEventListener("touchmove", holdScroll, { passive: false });
-    el.addEventListener("contextmenu", function (ev) { if (ev.target.closest(".chip")) ev.preventDefault(); });
-    el.sbqCleanup = function () {
-      if (press) clearTimeout(press.timer);
-      press = null;
-      document.removeEventListener("pointermove", onMove);
-      document.removeEventListener("pointerup", endPress);
-      document.removeEventListener("pointercancel", endPress);
-    };
+    });
+    var disarm = chipEd.disarm;
+    el.sbqCleanup = chipEd.cleanup;
     // "-" steps back a minute and space means Now, as in the other time fields
     timeEl.addEventListener("input", function () {
       var v = timeEl.value;
@@ -4536,10 +4661,10 @@
         removeChip(kind, gone.dataset.name);
         return;
       }
-      if (swallow) { swallow = false; return; } // the click that ends a long-press
-      if (el.querySelector(".chip.editing")) { disarm(); return; }
+      if (chipEd.takeSwallow()) return; // the click that ends a long-press
+      if (chipEd.editing()) { disarm(); return; }
       var add = ev.target.closest(".sbq-add");
-      if (add) { startAdd(add); return; }
+      if (add) { chipEd.startAdd(add); return; }
       var chip = ev.target.closest(".chip[data-name]");
       if (!chip) return;
       if (chip.closest(".sbq-cats")) {
@@ -4554,6 +4679,369 @@
     });
     if (!sug.time) timeEl.focus();
   }
+  // ---------- CBT journal ----------
+  var DEFAULT_FEELINGS = ["Anxious", "Sad", "Angry", "Frustrated", "Guilty", "Ashamed", "Overwhelmed", "Lonely", "Bored", "Restless", "Calm", "Hopeful"];
+  var cbtFilter = "", cbtOpen = {};
+  // a task name matches a "Show CBT for these tasks" entry: case-insensitive, outer spaces ignored
+  function cbtMatches(text) {
+    var t = (text || "").trim().toLowerCase();
+    return !!t && chipNames("cbttrig").some(function (n) { return n.trim().toLowerCase() === t; });
+  }
+  // the task a one-time reminder points at is the first unfinished timed task of the day
+  function cbtNextIdx(rows) {
+    for (var i = 0; i < rows.length; i++) if (rows[i].time && rows[i].text && rows[i].done !== "yes") return i;
+    return -1;
+  }
+  function toggleCbtReminder(idx) {
+    var dayK = scheduleBetaViewDate, now = new Date().toISOString();
+    queueMutation(function (s) {
+      var rows = scheduleBetaRows(s, dayK).slice();
+      if (!rows[idx]) return s;
+      rows[idx] = Object.assign({}, rows[idx], { cbt: rows[idx].cbt ? "" : uid(), updatedAt: now });
+      setScheduleBetaRows(s, dayK, rows);
+      return s;
+    });
+  }
+  function seedFeelings() {
+    var any = Object.keys(state.chips).some(function (k) { return k.indexOf("feelings\n") === 0; });
+    if (any) return;
+    queueMutation(function (s) { DEFAULT_FEELINGS.forEach(function (n, i) { putChip(s, "feelings", n, i + 1); }); return s; });
+  }
+  // up to 3 most recent distinct values of a field for a situation, newest first
+  function cbtRecent(field, situation, exceptId) {
+    var sit = (situation || "").trim().toLowerCase(), seen = {}, out = [];
+    if (!sit) return out;
+    state.cbtEntries.slice().sort(function (a, b) { return new Date(b.at) - new Date(a.at); }).forEach(function (e) {
+      var v = e[field];
+      if (out.length >= 3 || e.id === exceptId || !v || e.situation.toLowerCase() !== sit || seen[v.toLowerCase()]) return;
+      seen[v.toLowerCase()] = true; out.push(v);
+    });
+    return out;
+  }
+  // today's last 3 done tasks, the one under way, and the next 3 planned
+  function cbtSituationOptions() {
+    var rows = scheduleBetaRows(state, todayKey()), nowM = hhmmToMinutes(nowHHMM());
+    var named = rows.filter(function (r) { return r.time && r.text; });
+    var done = named.filter(function (r) { return r.done === "yes"; }).slice(-3);
+    var open = named.filter(function (r) { return r.done !== "yes"; });
+    var started = open.filter(function (r) { return hhmmToMinutes(r.time) <= nowM; });
+    var cur = started.length ? started[started.length - 1] : null;
+    var next = open.filter(function (r) { return hhmmToMinutes(r.time) > nowM; }).slice(0, 3);
+    var seen = {}, out = [];
+    done.concat(cur ? [cur] : [], next).forEach(function (r) {
+      var k = r.text.trim().toLowerCase();
+      if (seen[k]) return;
+      seen[k] = true; out.push({ name: r.text.trim(), now: r === cur });
+    });
+    return out;
+  }
+  function saveCbtEntry(entry, reminder) {
+    var iso = new Date().toISOString();
+    queueMutation(function (s) {
+      var found = false;
+      s.cbtEntries = s.cbtEntries.map(function (e) {
+        if (e.id !== entry.id) return e;
+        found = true;
+        return Object.assign({}, e, entry, { updatedAt: iso });
+      });
+      if (!found) s.cbtEntries = s.cbtEntries.concat([Object.assign({}, entry, { updatedAt: iso })]);
+      if (reminder && reminder.token) {
+        var rows = scheduleBetaRows(s, reminder.dayK).slice(), hit = -1;
+        rows.forEach(function (r, i) { if (r.cbt === reminder.token) hit = i; });
+        if (hit >= 0) { rows[hit] = Object.assign({}, rows[hit], { cbt: "", updatedAt: iso }); setScheduleBetaRows(s, reminder.dayK, rows); }
+      }
+      return s;
+    });
+  }
+  function deleteCbtEntry(id) {
+    var iso = new Date().toISOString();
+    queueMutation(function (s) {
+      s.cbtEntries = s.cbtEntries.filter(function (e) { return e.id !== id; });
+      s.deletedCbt = Object.assign({}, s.deletedCbt); s.deletedCbt[id] = iso;
+      return s;
+    });
+  }
+  // opts: { situation (preselected), entry (edit), reminder {dayK, token} }
+  function openCbtForm(opts) {
+    if (sbQuickEl) return;
+    opts = opts || {};
+    seedFeelings();
+    var editing = opts.entry || null;
+    var d = {
+      situation: editing ? editing.situation : (opts.situation || "").trim(),
+      thought: editing ? editing.thought : "",
+      feelings: editing ? editing.feelings.slice() : [],
+      did: editing ? editing.did : ""
+    };
+    var options = cbtSituationOptions();
+    var inOptions = function (n) { return options.some(function (o) { return o.name.toLowerCase() === n.toLowerCase(); }); };
+    // a situation that isn't one of the suggested tasks is shown under "Other" (a preselected trigger task gets its own chip)
+    if (d.situation && !inOptions(d.situation) && !editing) options.unshift({ name: d.situation, now: false });
+    var otherMode = !!(d.situation && !inOptions(d.situation) && editing);
+    var cur = editing ? -1 : (d.situation ? 1 : 0);
+    var plain = function (n) { return '<button type="button" class="chip" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + "</button>"; };
+    var sec = function (i, label, body) {
+      return '<div class="cbt-sec" data-sec="' + i + '"><button type="button" class="cbt-sec-h" data-go="' + i + '"><span class="cbt-lbl">' + label +
+        '</span><span class="cbt-sum"></span></button><div class="cbt-body" hidden>' + body + "</div></div>";
+    };
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet cbt-sheet">' +
+      '<div class="sb-sheet-head"><div class="sb-sheet-title">' + (editing ? "Edit CBT entry" : "CBT entry") + "</div>" +
+        '<button type="button" class="iconbtn cbt-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+      sec(0, "Situation", '<div class="sbq-chips cbt-sit">' + options.map(function (o) {
+          return '<button type="button" class="chip' + (o.now ? " is-now" : "") + '" data-sit="' + escapeHtml(o.name) + '">' + escapeHtml(o.name) + "</button>";
+        }).join("") + '<button type="button" class="chip" data-sit-other="1">Other</button></div>' +
+        '<input type="text" class="cbt-other" hidden placeholder="What was the situation?" enterkeyhint="next" autocomplete="off" style="margin-top:0.6rem;">') +
+      sec(1, "Thought", '<div class="cbt-sugs" data-for="thought"></div><textarea class="cbt-thought" rows="2" placeholder="What went through your mind?" enterkeyhint="next"></textarea>') +
+      sec(2, "Feelings", '<div class="sbq-chips" data-kind="feelings">' + chipNames("feelings").map(plain).join("") +
+        '<button type="button" class="chip sbq-add"><i data-lucide="plus"></i>Add</button></div>' +
+        '<button type="button" class="btn btn-ghost cbt-next">Next</button>') +
+      sec(3, "What I did", '<div class="cbt-sugs" data-for="did"></div><textarea class="cbt-did" rows="2" placeholder="What did you do?" enterkeyhint="done"></textarea>') +
+      '<div class="form-actions"><button type="button" class="btn btn-primary cbt-save" disabled>Save</button></div></div>';
+    document.body.appendChild(el);
+    sbQuickEl = el;
+    var wasPushed = sbHistPushed;
+    syncSheetHistory(true);
+    var close = function () { closeQuickAdd(wasPushed); };
+    var q = function (x) { return el.querySelector(x); };
+    var thoughtEl = q(".cbt-thought"), didEl = q(".cbt-did"), otherEl = q(".cbt-other"), saveBtn = q(".cbt-save");
+    thoughtEl.value = d.thought; didEl.value = d.did;
+    if (otherMode) { otherEl.hidden = false; otherEl.value = d.situation; }
+    var chipEd = makeChipEditor(el, {
+      chipHtml: function (n) { return plain(n); },
+      placeholder: function () { return "New feeling"; },
+      create: function (kind, v) { addChip("feelings", v); return v; },
+      onCreated: function (kind, name, chip) { if (d.feelings.indexOf(name) < 0) d.feelings.push(name); syncFeelings(); update(); }
+    });
+    el.sbqCleanup = chipEd.cleanup;
+    function syncFeelings() {
+      el.querySelectorAll('.sbq-chips[data-kind="feelings"] .chip[data-name]').forEach(function (c) { c.classList.toggle("active", d.feelings.indexOf(c.dataset.name) >= 0); });
+    }
+    function syncSit() {
+      var low = d.situation.toLowerCase();
+      el.querySelectorAll("[data-sit]").forEach(function (c) { c.classList.toggle("active", !!d.situation && !otherMode && c.dataset.sit.toLowerCase() === low); });
+      q("[data-sit-other]").classList.toggle("active", otherMode);
+    }
+    function sugs(field) {
+      var box = q('.cbt-sugs[data-for="' + field + '"]');
+      box.innerHTML = cbtRecent(field, d.situation, editing && editing.id).map(function (t) {
+        return '<button type="button" class="chip" data-sug="' + field + '" data-text="' + escapeHtml(t) + '">' + escapeHtml(t) + "</button>";
+      }).join("");
+    }
+    function update() {
+      q('.cbt-sec[data-sec="0"] .cbt-sum').textContent = d.situation;
+      q('.cbt-sec[data-sec="1"] .cbt-sum').textContent = d.thought;
+      q('.cbt-sec[data-sec="2"] .cbt-sum').textContent = d.feelings.join(", ");
+      q('.cbt-sec[data-sec="3"] .cbt-sum').textContent = d.did;
+      saveBtn.disabled = !(d.situation || d.thought || d.feelings.length || d.did);
+    }
+    function setCur(i, focusIt) {
+      cur = i;
+      el.querySelectorAll(".cbt-sec").forEach(function (sc) {
+        var on = +sc.dataset.sec === i;
+        sc.classList.toggle("active", on);
+        sc.querySelector(".cbt-body").hidden = !on;
+      });
+      if (i === 1) sugs("thought");
+      if (i === 3) sugs("did");
+      if (i === 0) syncSit();
+      if (i === 2) syncFeelings();
+      var target = i === 1 ? thoughtEl : i === 3 ? didEl : (i === 0 && otherMode ? otherEl : null);
+      var sc = i >= 0 ? q('.cbt-sec[data-sec="' + i + '"]') : null;
+      if (target && focusIt !== false) target.focus({ preventScroll: true });
+      if (sc) setTimeout(function () { sc.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 60);
+    }
+    function pickSituation(name) {
+      d.situation = name; otherMode = false; otherEl.hidden = true;
+      update(); syncSit(); setCur(1);
+    }
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".cbt-close") || ev.target.classList.contains("sb-sheet-backdrop")) { close(); return; }
+      var x = ev.target.closest(".chip-x");
+      if (x) {
+        var gone = x.parentNode;
+        d.feelings = d.feelings.filter(function (f) { return f !== gone.dataset.name; });
+        gone.remove(); removeChip("feelings", gone.dataset.name); update();
+        return;
+      }
+      if (chipEd.takeSwallow()) return;
+      if (chipEd.editing()) { chipEd.disarm(); return; }
+      var add = ev.target.closest(".sbq-add");
+      if (add) { chipEd.startAdd(add); return; }
+      var go = ev.target.closest("[data-go]");
+      if (go) { setCur(+go.dataset.go); return; }
+      var sit = ev.target.closest("[data-sit]");
+      if (sit) { pickSituation(sit.dataset.sit); return; }
+      if (ev.target.closest("[data-sit-other]")) {
+        otherMode = true; otherEl.hidden = false; d.situation = otherEl.value.trim();
+        update(); syncSit(); otherEl.focus(); return;
+      }
+      var sg = ev.target.closest("[data-sug]");
+      if (sg) {
+        var inp = sg.dataset.sug === "thought" ? thoughtEl : didEl;
+        inp.value = sg.dataset.text; d[sg.dataset.sug] = sg.dataset.text; update(); inp.focus();
+        return;
+      }
+      var fc = ev.target.closest('.sbq-chips[data-kind="feelings"] .chip[data-name]');
+      if (fc) {
+        var n = fc.dataset.name, at = d.feelings.indexOf(n);
+        if (at >= 0) d.feelings.splice(at, 1); else d.feelings.push(n);
+        syncFeelings(); update(); return;
+      }
+      if (ev.target.closest(".cbt-next")) { setCur(3); return; }
+      if (ev.target.closest(".cbt-save")) save();
+    });
+    otherEl.addEventListener("input", function () { d.situation = otherEl.value.trim(); update(); });
+    otherEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); d.situation = otherEl.value.trim(); otherEl.blur(); update(); setCur(1); } });
+    thoughtEl.addEventListener("input", function () { d.thought = thoughtEl.value.trim(); update(); });
+    thoughtEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); thoughtEl.blur(); setCur(2, false); } });
+    didEl.addEventListener("input", function () { d.did = didEl.value.trim(); update(); });
+    didEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); save(); } });
+    // the field that gets focus scrolls into view above the keyboard
+    el.addEventListener("focusin", function (ev) {
+      if (ev.target.matches("textarea, input")) setTimeout(function () { ev.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 250);
+    });
+    el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") close(); });
+    function save() {
+      if (saveBtn.disabled) return;
+      var entry = { id: editing ? editing.id : uid(), at: editing ? editing.at : new Date().toISOString(),
+        situation: d.situation, thought: d.thought, feelings: d.feelings.slice(), did: d.did };
+      close();
+      saveCbtEntry(entry, opts.reminder);
+    }
+    update(); syncFeelings();
+    if (window.lucide) lucide.createIcons();
+    setCur(cur, cur === 0 && !otherMode ? false : true);
+  }
+
+  // ----- the Log CBT offer when a task from "Show CBT for these tasks" is logged -----
+  function offerCbtToast(task) {
+    if (!cbtMatches(task)) return;
+    var el = document.getElementById("sbToast");
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "sb-toast-undo"; btn.textContent = "Log CBT";
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "sbToast"; el.className = "sb-toast"; el.setAttribute("role", "status");
+      document.body.appendChild(el);
+      el.offsetWidth; el.classList.add("show");
+      clearTimeout(sbToastTimer);
+      sbToastTimer = setTimeout(function () { hideSbToast(el); }, 8000);
+    } else {
+      var dot = document.createElement("span"); dot.className = "sb-toast-dot"; dot.textContent = "\u00b7";
+      el.appendChild(dot);
+      clearTimeout(sbToastTimer);
+      sbToastTimer = setTimeout(function () { hideSbToast(el); }, 8000);
+    }
+    el.appendChild(btn);
+    btn.addEventListener("click", function () { hideSbToast(el); openCbtForm({ situation: task.trim() }); });
+  }
+
+  // ----- the journal page -----
+  var cbtBody = document.getElementById("cbtBody");
+  function cbtTimeStr(iso) { var d = new Date(iso); return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function renderCbtPage() {
+    document.getElementById("pageTitle").textContent = "CBT journal";
+    var all = state.cbtEntries.slice().sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+    var sits = {};
+    all.forEach(function (e) { if (e.situation) sits[e.situation.toLowerCase()] = e.situation; });
+    var names = Object.keys(sits).map(function (k) { return sits[k]; }).sort(function (a, b) { return a.localeCompare(b); });
+    if (cbtFilter && !sits[cbtFilter.toLowerCase()]) cbtFilter = "";
+    var list = cbtFilter ? all.filter(function (e) { return e.situation.toLowerCase() === cbtFilter.toLowerCase(); }) : all;
+    var groups = [], byDay = {};
+    list.forEach(function (e) {
+      var k = dateKey(new Date(e.at));
+      if (!byDay[k]) { byDay[k] = []; groups.push(k); }
+      byDay[k].push(e);
+    });
+    var menu = function (id) {
+      return '<div class="sb-more-wrap"><button type="button" class="dots-btn cbt-dots" aria-label="Entry options" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>' +
+        '<div class="sb-more-menu cat-menu" role="menu" hidden>' +
+          '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-edit" data-id="' + id + '">Edit</button>' +
+          '<button type="button" role="menuitem" class="sb-more-item danger" data-act="cbt-del" data-id="' + id + '">Delete</button></div></div>';
+    };
+    var dash = '<span style="color:var(--ink-faint)">—</span>';
+    var html = '<div class="cbt-tools"><select id="cbtFilter" aria-label="Filter by situation"><option value="">All situations</option>' +
+      names.map(function (n) { return '<option value="' + escapeHtml(n) + '"' + (n === cbtFilter ? " selected" : "") + ">" + escapeHtml(n) + "</option>"; }).join("") + "</select></div>";
+    if (!list.length) html += '<p class="goals-empty">' + (all.length ? "No entries for this situation." : "No CBT entries yet. Tap New entry, or set up “Show CBT for these tasks” below.") + "</p>";
+    groups.forEach(function (k) {
+      var nice = keyToDate(k).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+      html += '<div class="cbt-date">' + escapeHtml(nice) + "</div>";
+      // phones: compact expandable cards
+      html += byDay[k].map(function (e) {
+        return '<div class="cbt-card' + (cbtOpen[e.id] ? " open" : "") + '" data-id="' + e.id + '">' +
+          '<div class="cbt-card-top"><span class="cbt-time">' + cbtTimeStr(e.at) + '</span><span class="cbt-sit">' + (e.situation ? escapeHtml(e.situation) : dash) + "</span></div>" +
+          (e.feelings.length ? '<div class="cbt-feel">' + escapeHtml(e.feelings.join(", ")) + "</div>" : "") +
+          '<div class="cbt-more"><b>Thought</b>' + (e.thought ? escapeHtml(e.thought) : dash) + "<b>What I did</b>" + (e.did ? escapeHtml(e.did) : dash) +
+            '<div class="cbt-acts"><button type="button" class="btn btn-ghost btn-small" data-act="cbt-edit" data-id="' + e.id + '">Edit</button>' +
+            '<button type="button" class="btn btn-ghost btn-small" data-act="cbt-del" data-id="' + e.id + '">Delete</button></div></div></div>';
+      }).join("");
+      // wider screens: a four-column table
+      html += '<table class="cbt-table"><thead><tr><th style="width:22%">Situation</th><th style="width:30%">Thought</th><th style="width:18%">Feelings</th><th>What I did</th><th style="width:2.6rem"></th></tr></thead><tbody>' +
+        byDay[k].map(function (e) {
+          return "<tr><td class=\"cbt-t-sit\"><span class=\"cbt-time\">" + cbtTimeStr(e.at) + "</span>" + (e.situation ? escapeHtml(e.situation) : dash) + "</td>" +
+            "<td>" + (e.thought ? escapeHtml(e.thought) : dash) + "</td><td>" + (e.feelings.length ? escapeHtml(e.feelings.join(", ")) : dash) + "</td>" +
+            "<td>" + (e.did ? escapeHtml(e.did) : dash) + "</td><td>" + menu(e.id) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    });
+    // recurring triggers
+    html += '<div class="cbt-trig"><label class="lbl">Show CBT for these tasks</label><div class="cbt-trig-chips">' +
+      (chipNames("cbttrig").map(function (n) {
+        return '<span class="chip">' + escapeHtml(n) + '<button type="button" class="cbt-x" data-act="cbt-trig-del" data-name="' + escapeHtml(n) + '" aria-label="Remove ' + escapeHtml(n) + '">&times;</button></span>';
+      }).join("") || '<span style="color:var(--ink-faint);font-size:0.85rem;">None yet. A “Log CBT” option appears when you log one of these tasks.</span>') +
+      '</div><div class="cbt-trig-add"><div class="input-clear-wrap"><input type="text" class="cbt-trig-in" placeholder="Add a task, e.g. Daydreaming" autocomplete="off" enterkeyhint="done">' +
+      '<div class="ac-list cbt-trig-ac" hidden></div></div><button type="button" class="btn btn-ghost" data-act="cbt-trig-add">Add</button></div></div>';
+    var keepFocus = document.activeElement && document.activeElement.classList.contains("cbt-trig-in") ? document.activeElement.value : null;
+    cbtBody.innerHTML = html;
+    var tin = cbtBody.querySelector(".cbt-trig-in");
+    var addTrig = function (name) {
+      name = (name || tin.value).trim().replace(/\s+/g, " ");
+      if (!name || cbtMatches(name)) { tin.value = ""; return; }
+      tin.value = "";
+      addChip("cbttrig", name);
+    };
+    wireTaskAc(tin, cbtBody.querySelector(".cbt-trig-ac"), function (name) { addTrig(name); }, function () { addTrig(); });
+    if (keepFocus !== null) { tin.value = keepFocus; tin.focus(); }
+  }
+  cbtBody.addEventListener("change", function (ev) {
+    if (ev.target.id === "cbtFilter") { cbtFilter = ev.target.value; renderCbtPage(); if (window.lucide) lucide.createIcons(); }
+  });
+  cbtBody.addEventListener("click", function (ev) {
+    var dots = ev.target.closest(".cbt-dots");
+    if (dots) { toggleCatMenu(dots); return; }
+    var act = ev.target.closest("[data-act]");
+    if (act) {
+      var id = act.dataset.id;
+      closeCatMenus();
+      if (act.dataset.act === "cbt-edit") { openCbtForm({ entry: state.cbtEntries.filter(function (e) { return e.id === id; })[0] }); return; }
+      if (act.dataset.act === "cbt-del") {
+        confirmDialog("Delete this entry?", "It will be removed from your CBT journal.", "Delete", function () { deleteCbtEntry(id); });
+        return;
+      }
+      if (act.dataset.act === "cbt-trig-del") {
+        var nm = act.dataset.name; removeChip("cbttrig", nm); return;
+      }
+      if (act.dataset.act === "cbt-trig-add") {
+        var inp = cbtBody.querySelector(".cbt-trig-in"), v = inp.value.trim().replace(/\s+/g, " ");
+        if (v && !cbtMatches(v)) addChip("cbttrig", v);
+        inp.value = "";
+        return;
+      }
+    }
+    var card = ev.target.closest(".cbt-card");
+    if (card) { card.classList.toggle("open"); cbtOpen[card.dataset.id] = card.classList.contains("open"); }
+  });
+  cbtBody.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" && ev.target.classList.contains("cbt-trig-in") && !ev.defaultPrevented) {
+      ev.preventDefault();
+      var v = ev.target.value.trim().replace(/\s+/g, " ");
+      if (v && !cbtMatches(v)) addChip("cbttrig", v);
+      ev.target.value = "";
+    }
+  });
+  document.getElementById("cbtFab").addEventListener("click", function () { openCbtForm({}); });
+
   // swipe up on the floating button (a plain tap still does what it always did)
   var sbFabSwipe = null, sbFabClickTimer = null;
   document.addEventListener("touchstart", function (ev) {
@@ -4652,7 +5140,9 @@
               return '<div class="sb-main"><div class="sb-line1">' +
                 '<span class="schedulebeta-summary-time">' + (row.time ? escapeHtml(row.time) : "--:--") + "</span>" +
                 (g ? '<span class="sb-vsep"></span>' + g : "") + "</div>" +
-                '<div class="schedulebeta-summary-text">' + escapeHtml(row.text) + "</div></div>";
+                '<div class="schedulebeta-summary-text">' + escapeHtml(row.text) + "</div>" +
+                // the one-time CBT reminder shows only once this task is the next one up
+                (row.cbt && dayK === todayKey() && i === cbtNextIdx(rows) ? '<button type="button" class="cbt-card-btn" data-act="cbt-log-row" data-idx="' + i + '">Log CBT</button>' : "") + "</div>";
             })() :
               '<span class="schedulebeta-summary-time">--:--</span>' +
               '<span class="schedulebeta-summary-text">Tap to add a task</span>') +
@@ -4666,6 +5156,7 @@
                     return n > 1 ? "Set aside this + " + (n - 1) + " after" : "Set aside";
                   })() + "</button>" : "") +
                   (row.done !== "yes" ? '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-push-tomorrow" data-idx="' + i + '">Push to tomorrow</button>' : "") +
+                  (row.done !== "yes" && row.text ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-reminder" data-idx="' + i + '">' + (row.cbt ? "Remove CBT reminder" : "Set CBT reminder") + "</button>" : "") +
                   (untimed ? "" : '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert" data-idx="' + i + '">Insert task after</button>') +
                   (!untimed && rows[i + 1] && rows[i + 1].time ?
                     '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert-eat" data-idx="' + i + '">Split next task</button>' : "") +
@@ -6381,6 +6872,14 @@
     if (ev.target.closest("#sbDoneToggle")) {
       scheduleBetaShowDone = !scheduleBetaShowDone;
       render();
+      return;
+    }
+    var cbtRemBtn = ev.target.closest('[data-act="cbt-reminder"]');
+    if (cbtRemBtn) { scheduleBetaMenuIdx = -1; toggleCbtReminder(+cbtRemBtn.dataset.idx); return; }
+    var cbtLogBtn = ev.target.closest('[data-act="cbt-log-row"]');
+    if (cbtLogBtn) {
+      var cbtRow = scheduleBetaRows(state, scheduleBetaViewDate)[+cbtLogBtn.dataset.idx];
+      if (cbtRow && cbtRow.text) openCbtForm({ situation: cbtRow.text, reminder: { dayK: scheduleBetaViewDate, token: cbtRow.cbt } });
       return;
     }
     var setAsideBtn = ev.target.closest('[data-act="schedulebeta-set-aside"]');
