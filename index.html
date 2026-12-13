@@ -540,12 +540,13 @@
 
   /* categories page: a big title per category, divider between categories
      (not between the tasks/add-field inside one) */
+  /* same size and weight as the category names in Overview's Time breakdown */
   #tasklibList .goal-section-label {
-    font-size: 1.5rem; font-weight: 800; text-transform: none; letter-spacing: normal;
+    font-size: 1rem; font-weight: 500; text-transform: none; letter-spacing: normal;
     margin: 0 0 0.7rem;
   }
-  #tasklibList .goal-section-label .icon-badge { width: 2.2rem; height: 2.2rem; margin-right: 0.6rem; }
-  #tasklibList .goal-section-label .icon-badge svg { width: 1.1rem; height: 1.1rem; }
+  #tasklibList .cat-name { display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow-wrap: anywhere; }
+  .cat-sq { width: 0.8rem; height: 0.8rem; border-radius: 3px; flex: 0 0 auto; }
   #tasklibList .goal-section + .goal-section { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1.2rem; }
 
   /* ---------- overview page ---------- */
@@ -2771,7 +2772,7 @@
         var tasks = (byCat[c] || []).slice().sort(function (a, b) { return a.localeCompare(b); });
         return '<div class="goal-section" data-cat="' + escapeHtml(c) + '">' +
           '<div class="goal-section-label" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">' +
-            '<span>' + iconBadgeHtml(c) + escapeHtml(c) + "</span>" +
+            '<span class="cat-name"><span class="cat-sq" style="background:' + catColor(c) + '"></span>' + escapeHtml(c) + "</span>" +
             '<span style="display:flex;gap:0.4rem;flex-shrink:0;">' +
               '<button type="button" class="btn btn-ghost btn-small" data-act="rename-cat">Rename</button>' +
               '<button type="button" class="btn btn-ghost btn-small" data-act="delete-cat">Delete</button>' +
