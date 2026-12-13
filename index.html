@@ -4774,6 +4774,8 @@
     // a preselected trigger task gets its own chip; an edited entry's own wording lives under "Other"
     if (d.situation && !inOptions(d.situation) && !editing) options.unshift({ name: d.situation, now: false });
     var otherMode = !!(d.situation && !inOptions(d.situation) && editing);
+    // a general entry shows the nearby tasks as chips right away; one opened from a specific task (or an edit) keeps a compact situation field
+    var general = !editing && !opts.situation;
     var plain = function (n) { return '<button type="button" class="chip" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + "</button>"; };
     var el = document.createElement("div");
     el.className = "sb-sheet-wrap sbq-wrap";
@@ -4832,7 +4834,7 @@
       v.classList.toggle("empty", !d.situation);
       saveBtn.disabled = !(d.situation && d.thought && d.feelings.length && d.did); // all four are required
     }
-    function setSitOpen(on) { sitPanel.hidden = !on; sitBtn.setAttribute("aria-expanded", on ? "true" : "false"); if (on) syncSit(); }
+    function setSitOpen(on) { if (general) on = true; sitPanel.hidden = !on; sitBtn.setAttribute("aria-expanded", on ? "true" : "false"); if (on) syncSit(); }
     function pickSituation(name) {
       d.situation = name; otherMode = false; otherEl.hidden = true;
       update(); syncSit(); refreshSugs(); setSitOpen(false);
@@ -4909,8 +4911,8 @@
       saveCbtEntry(entry, opts.reminder);
     }
     update(); syncFeelings(); syncSit(); refreshSugs();
-    // no situation yet: show the picker right away; a task-specific entry goes straight to Thought
-    if (!d.situation) setSitOpen(true);
+    // general entry: the situation chips are simply there; a task-specific entry goes straight to Thought
+    if (general) { sitBtn.style.display = "none"; setSitOpen(true); }
     if (window.lucide) lucide.createIcons();
     grow(thoughtEl); grow(didEl);
     if (d.situation && !editing) thoughtEl.focus({ preventScroll: true });
