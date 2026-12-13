@@ -249,15 +249,6 @@
   .goal-row .goal-input.default-dur { width: 4.5rem; flex: 0 0 4.5rem; color: var(--ink); font-weight: 600; }
   /* the ~average suggestion: faint and light, clearly not a typed value (works in dark theme too) */
   .goal-row .goal-input.default-dur::placeholder { color: var(--ink-faint); -webkit-text-fill-color: var(--ink-faint); opacity: 0.55; font-weight: 400; }
-  /* column header over the task goals list's two inputs (default duration,
-     daily budget) — same idea as Schedule's "Plan → Actual" head */
-  .task-goal-head {
-    display: flex; justify-content: flex-end; gap: 0.6rem; margin: -0.4rem 0 0.6rem;
-    font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
-    color: var(--ink-faint);
-  }
-  .task-goal-head .sp-default { width: 4.5rem; text-align: right; }
-  .task-goal-head .sp-budget { width: 6.5rem; text-align: right; }
   .goals-empty { color: var(--ink-faint); font-size: 0.9rem; padding: 1.5rem 0; }
 
   /* ---------- menu page ---------- */
@@ -1395,7 +1386,7 @@
   // ---------- state ----------
   function emptyState() {
     return {
-      entries: [], categories: [], goals: {}, goalKinds: {}, taskGoals: {}, taskDefaultDur: {}, taskCatalog: {},
+      entries: [], categories: [], goals: {}, goalKinds: {}, taskDefaultDur: {}, taskCatalog: {},
       // when each taskCatalog[k] value was last set — taskCatalog itself is
       // otherwise merged by plain Object.assign (last object wins per key),
       // which has no concept of "newer" and will happily let a stale
@@ -1423,7 +1414,6 @@
       deletedTaskCatalog: {}, taskCatalogRevivals: {},
       deletedGoals: {}, goalRevivals: {},
       deletedGoalKinds: {}, goalKindRevivals: {},
-      deletedTaskGoals: {}, taskGoalRevivals: {},
       deletedTaskDefaultDur: {}, taskDefaultDurRevivals: {},
       abcNotes: [], deletedAbc: {},
       scheduleBetaByDate: normalizeScheduleBetaByDate({}, null)
@@ -1596,8 +1586,6 @@
     var goalRevivals = parseTimestamps(raw.goalRevivals, false);
     var deletedGoalKinds = parseTimestamps(raw.deletedGoalKinds, true);
     var goalKindRevivals = parseTimestamps(raw.goalKindRevivals, false);
-    var deletedTaskGoals = parseTimestamps(raw.deletedTaskGoals, true);
-    var taskGoalRevivals = parseTimestamps(raw.taskGoalRevivals, false);
     var deletedTaskDefaultDur = parseTimestamps(raw.deletedTaskDefaultDur, true);
     var taskDefaultDurRevivals = parseTimestamps(raw.taskDefaultDurRevivals, false);
     var deletedAbc = parseTimestamps(raw.deletedAbc, true);
@@ -1606,7 +1594,6 @@
     function taskCatalogAllowed(task) { return tombstoneAllowed(deletedTaskCatalog, taskCatalogRevivals, task); }
     function goalAllowed(cat) { return tombstoneAllowed(deletedGoals, goalRevivals, cat); }
     function goalKindAllowed(cat) { return tombstoneAllowed(deletedGoalKinds, goalKindRevivals, cat); }
-    function taskGoalAllowed(k) { return tombstoneAllowed(deletedTaskGoals, taskGoalRevivals, k); }
     function taskDefaultDurAllowed(k) { return tombstoneAllowed(deletedTaskDefaultDur, taskDefaultDurRevivals, k); }
 
     var entries = (Array.isArray(raw.entries) ? raw.entries : []).filter(function (e) { return e && !e.concurrent; }).map(function (e) {
@@ -1677,17 +1664,9 @@
         if (k && raw.goalKinds[k] === "limit" && goalKindAllowed(k)) goalKinds[k] = "limit";
       });
     }
-    // per-task daily budgets, keyed "category\ntask", in minutes
-    var taskGoals = {};
-    if (raw.taskGoals && typeof raw.taskGoals === "object") {
-      Object.keys(raw.taskGoals).forEach(function (k) {
-        var v = Math.round(+raw.taskGoals[k]);
-        if (k && v > 0 && taskGoalAllowed(k)) taskGoals[k] = v;
-      });
-    }
-    // per-task default duration, keyed the same way as taskGoals — how long
-    // this task normally takes, prefilled as Schedule Beta's insert-form
-    // Duration the moment you pick the task, not a cap like taskGoals is
+    // per-task default duration, keyed "category\ntask" — how long this task
+    // normally takes, prefilled as Schedule Beta's insert-form Duration the
+    // moment you pick the task
     var taskDefaultDur = {};
     if (raw.taskDefaultDur && typeof raw.taskDefaultDur === "object") {
       Object.keys(raw.taskDefaultDur).forEach(function (k) {
@@ -1748,7 +1727,7 @@
 
     return {
       entries: entries, categories: Object.keys(catSet).sort(),
-      goals: goals, goalKinds: goalKinds, taskGoals: taskGoals, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
+      goals: goals, goalKinds: goalKinds, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
       chips: chips, routines: routines, suggest: suggest, aside: aside, pulseOrder: pulseOrder, pulseCats: pulseCats,
       deletedIds: deletedIds,
@@ -1756,7 +1735,6 @@
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
-      deletedTaskGoals: deletedTaskGoals, taskGoalRevivals: taskGoalRevivals,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       scheduleBetaByDate: normalizeScheduleBetaByDate(raw.scheduleBetaByDate, raw.scheduleBeta)
@@ -1785,8 +1763,6 @@
     var goalRevivals = mergeTimestamps(a.goalRevivals, b.goalRevivals);
     var deletedGoalKinds = mergeTimestamps(a.deletedGoalKinds, b.deletedGoalKinds);
     var goalKindRevivals = mergeTimestamps(a.goalKindRevivals, b.goalKindRevivals);
-    var deletedTaskGoals = mergeTimestamps(a.deletedTaskGoals, b.deletedTaskGoals);
-    var taskGoalRevivals = mergeTimestamps(a.taskGoalRevivals, b.taskGoalRevivals);
     var deletedTaskDefaultDur = mergeTimestamps(a.deletedTaskDefaultDur, b.deletedTaskDefaultDur);
     var taskDefaultDurRevivals = mergeTimestamps(a.taskDefaultDurRevivals, b.taskDefaultDurRevivals);
     var deletedAbc = mergeTimestamps(a.deletedAbc, b.deletedAbc);
@@ -1843,7 +1819,6 @@
       categories: uniq((a.categories || []).concat(b.categories || [])),
       goals: Object.assign({}, a.goals, b.goals),
       goalKinds: Object.assign({}, a.goalKinds, b.goalKinds),
-      taskGoals: Object.assign({}, a.taskGoals, b.taskGoals),
       taskDefaultDur: Object.assign({}, a.taskDefaultDur, b.taskDefaultDur),
       taskCatalog: mergeTaskCatalog(a.taskCatalog, b.taskCatalog, a.taskCatalogUpdatedAt, b.taskCatalogUpdatedAt),
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
@@ -1852,7 +1827,6 @@
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
-      deletedTaskGoals: deletedTaskGoals, taskGoalRevivals: taskGoalRevivals,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       routines: routines,
@@ -2873,12 +2847,7 @@
       reviveCategory(s, cat);
       reviveTaskCatalog(s, target);
       if (oldK !== newK) {
-        // the duration and daily budget are keyed by category + task: carry the budget over
-        var budget = s.taskGoals[oldK];
-        if (budget) {
-          setTombstoned(s, "taskGoals", "deletedTaskGoals", "taskGoalRevivals", oldK, undefined);
-          setTombstoned(s, "taskGoals", "deletedTaskGoals", "taskGoalRevivals", newK, budget);
-        }
+        // the duration is keyed by category + task: drop the old key
         setTombstoned(s, "taskDefaultDur", "deletedTaskDefaultDur", "taskDefaultDurRevivals", oldK, undefined);
       }
       setTombstoned(s, "taskDefaultDur", "deletedTaskDefaultDur", "taskDefaultDurRevivals", newK, mins > 0 ? mins : undefined);
@@ -5320,16 +5289,8 @@
       return s;
     });
   }
-  function setTaskGoal(category, task, mins) {
-    var k = taskKey(category, task);
-    queueMutation(function (s) {
-      setTombstoned(s, "taskGoals", "deletedTaskGoals", "taskGoalRevivals", k, mins > 0 ? mins : undefined);
-      return s;
-    });
-  }
   // how long this task normally takes — prefilled into Schedule Beta's
-  // insert-form Duration the moment the task is picked, a separate concept
-  // from taskGoals' daily budget/cap
+  // insert-form Duration the moment the task is picked
   function setTaskDefaultDur(category, task, mins) {
     var k = taskKey(category, task);
     queueMutation(function (s) {
@@ -5444,12 +5405,6 @@
       if (oldName in s.goals) { s.goals[target] = s.goals[oldName]; delete s.goals[oldName]; }
       s.goalKinds = Object.assign({}, s.goalKinds);
       if (oldName in s.goalKinds) { s.goalKinds[target] = s.goalKinds[oldName]; delete s.goalKinds[oldName]; }
-      var newTaskGoals = {};
-      Object.keys(s.taskGoals).forEach(function (k) {
-        var p = k.split("\n"), kc = p[0], kt = p.slice(1).join("\n");
-        newTaskGoals[(kc === oldName ? target : kc) + "\n" + kt] = s.taskGoals[k];
-      });
-      s.taskGoals = newTaskGoals;
       var newTaskDefaultDur = {};
       Object.keys(s.taskDefaultDur).forEach(function (k) {
         var pd = k.split("\n"), kcd = pd[0], ktd = pd.slice(1).join("\n");
