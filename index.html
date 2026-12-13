@@ -1030,20 +1030,6 @@
     <div id="menuList"></div>
   </div>
 
-  <!-- DATA: sync status + backup / restore -->
-  <div id="dataPage" hidden>
-    <div class="goal-section">
-      <div class="goal-section-label">Sync</div>
-      <div class="goal-section-sub">Your entries sync between your devices through a private Gist on your GitHub account. Tap the status to set up or fix it.</div>
-      <button class="sync-pill" id="syncPillData" type="button">Checking sync…</button>
-    </div>
-    <div class="goal-section" style="margin-top:1.4rem;">
-      <div class="goal-section-label">Backup / restore</div>
-      <div class="goal-section-sub">Save a copy of all your data as text or a file, or restore from one.</div>
-      <button type="button" class="btn btn-ghost btn-small" id="backupBtn" style="margin-top:0.5rem;"><i data-lucide="upload-cloud"></i>Backup / restore</button>
-    </div>
-  </div>
-
   <!-- ARRANGE: order of the Day comparison charts -->
   <div id="arrangePage" hidden>
     <p class="goals-intro">The order of the charts under Day comparison on Overview. A chart only shows on days you've spent time in that category.</p>
@@ -1062,6 +1048,16 @@
       <span class="set-text">Task done sound<small>The chime when you tick a task. Applies to this device.</small></span>
       <input type="checkbox" class="switch" id="setSound">
     </label>
+    <div class="goal-section" style="margin-top:1.4rem;">
+      <div class="goal-section-label">Sync</div>
+      <div class="goal-section-sub">Your entries sync between your devices through a private Gist on your GitHub account. Tap the status to set up or fix it.</div>
+      <button class="sync-pill" id="syncPillData" type="button">Checking sync…</button>
+    </div>
+    <div class="goal-section" style="margin-top:1.4rem;">
+      <div class="goal-section-label">Backup / restore</div>
+      <div class="goal-section-sub">Save a copy of all your data as text or a file, or restore from one.</div>
+      <button type="button" class="btn btn-ghost btn-small" id="backupBtn" style="margin-top:0.5rem;"><i data-lucide="upload-cloud"></i>Backup / restore</button>
+    </div>
   </div>
 
   <!-- HELP: user manual -->
@@ -1906,7 +1902,7 @@
   // (not synced / no key / key rejected) so it can't be missed
   function updateSyncPillVisibility() {
     var bad = syncMode === "error" || syncMode === "badtoken" || syncMode === "local";
-    document.getElementById("syncPill").hidden = !(bad && route !== "data");
+    document.getElementById("syncPill").hidden = !(bad && route !== "settings");
   }
 
   function findOrCreateGist() {
@@ -2488,7 +2484,7 @@
     } else if (h === "routines") {
       route = "routines";
     } else if (h === "data") {
-      route = "data";
+      route = "settings"; location.replace("#settings");
     } else if (h === "chatgpt") {
       route = "chatgpt";
     } else if (h === "pulsecats") {
@@ -2534,7 +2530,6 @@
     var isCompareDetail = route === "compareDetail";
     var isHelp = route === "help";
     var isRoutines = route === "routines";
-    var isData = route === "data";
     var isSettings = route === "settings";
     var isArrange = route === "arrange";
     var isPulseCats = route === "pulsecats";
@@ -2543,7 +2538,7 @@
     var isAbc = route === "abc";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings || isArrange || isPulseCats || isChatgpt;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isRoutines || isSettings || isArrange || isPulseCats || isChatgpt;
     document.getElementById("backHome").hidden = isScheduleBeta;
     // Overview has no title or back button: the tab bar is the way around
     document.querySelector("header.top .header-row").hidden = isOverview;
@@ -2556,7 +2551,6 @@
     document.getElementById("menuPage").hidden = !isMenu;
     document.getElementById("helpPage").hidden = !isHelp;
     document.getElementById("routinesPage").hidden = !isRoutines;
-    document.getElementById("dataPage").hidden = !isData;
     document.getElementById("settingsPage").hidden = !isSettings;
     document.getElementById("arrangePage").hidden = !isArrange;
     document.getElementById("pulseCatsPage").hidden = !isPulseCats;
@@ -2578,7 +2572,6 @@
   function goToCategories() { location.hash = "#categories"; }
   var catDetail = "", catListScroll = 0;
   function goToMenu() { location.hash = "#menu"; }
-  function goToData() { location.hash = "#data"; }
   function goToHelp() { location.hash = "#help"; }
   function goToChatgpt() { location.hash = "#chatgpt"; }
   function goToSettings() { location.hash = "#settings"; }
@@ -2640,7 +2633,6 @@
       document.getElementById("setSound").checked = soundOn();
       return;
     }
-    if (route === "data") { document.getElementById("pageTitle").textContent = "Data"; return; }
     if (route === "trend") { renderTrend(); return; }
     if (route === "abc") { renderAbcPage(); return; }
     if (route === "schedulebeta") { renderScheduleBetaPage(); return; }
@@ -2944,32 +2936,9 @@
     { act: "menu-goals", icon: "target", label: "Goals", go: goToGoals },
     { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
     { act: "menu-chatgpt", icon: "message-square", label: "ChatGPT", go: goToChatgpt },
-    { act: "menu-data", icon: "database", label: "Data", go: goToData },
     { act: "menu-settings", icon: "settings", label: "Settings", go: goToSettings },
-    { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp },
-    { act: "menu-install", icon: "download", label: "Install app", go: installApp }
+    { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp }
   ];
-  // one-tap install: Chrome/Android/desktop expose a real install prompt;
-  // iPhone has none, so show the Add to Home Screen steps instead
-  var deferredInstall = null;
-  window.addEventListener("beforeinstallprompt", function (ev) { ev.preventDefault(); deferredInstall = ev; });
-  window.addEventListener("appinstalled", function () { deferredInstall = null; });
-  function installApp() {
-    if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
-      alert("Already installed — you're using the app right now."); return;
-    }
-    if (deferredInstall) {
-      var ev = deferredInstall; deferredInstall = null;
-      ev.prompt();
-      return;
-    }
-    var ua = navigator.userAgent || "";
-    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
-      alert("To install on iPhone/iPad (in Safari): tap the Share button (square with an up arrow), scroll down, tap “Add to Home Screen”, then Add.");
-    } else {
-      alert("Install isn't offered by this browser right now. In Chrome, open the ⋮ menu and choose “Install app” (or “Add to Home screen”). If you don't see it, reload the page once and try again.");
-    }
-  }
   function renderMenu() {
     document.getElementById("pageTitle").textContent = "Menu";
     document.getElementById("menuList").innerHTML = MENU_ITEMS.map(function (m) {
@@ -3056,7 +3025,7 @@
       ]) +
       sec("menu", "Menu", [
         "<b>Routines</b> — build and edit routines.",
-        "<b>Settings</b> — turn the task-done sound on or off, separately on each device.",
+        "<b>Settings</b> — turn the task-done sound on or off (separately on each device), check sync, and back up or restore your data.",
         "<b>Categories</b> — tap <b>Add category</b> to create one (type the name and press Enter or Add). The list shows each category with its number of tasks; tap one to open its page, where you can rename or delete it and use <b>Add task</b> to define its tasks. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off). Pick a suggestion and its category fills in automatically; you can still edit it.",
         "<b>Compare</b> — compare two dates across up to 3 categories, hour by hour.",
         "<b>Goals</b> — a daily time goal for each category.",
@@ -3066,8 +3035,8 @@
         "<b>Install app</b> — add Time Tracker to your home screen."
       ]) +
       sec("refresh-cw", "Data, sync and offline", [
-        "Data is stored in your browser and synced through a private Gist on your own GitHub account (<b>Menu → Data</b>, paste your token once per device). A red warning appears if sync breaks.",
-        "<b>Menu → Data → Backup / restore</b> saves your data to a file or restores it.",
+        "Data is stored in your browser and synced through a private Gist on your own GitHub account (<b>Menu → Settings</b>, paste your token once per device). A red warning appears if sync breaks.",
+        "<b>Menu → Settings → Backup / restore</b> saves your data to a file or restores it.",
         "The installed app works offline and syncs when you're back online. If <b>Update available</b> appears, tap it."
       ]);
     document.getElementById("helpCopyBtn").addEventListener("click", function () {
