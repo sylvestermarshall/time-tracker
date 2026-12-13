@@ -59,6 +59,13 @@
     display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
   }
   .iconbtn:hover { color: var(--ink); }
+  /* Categories pages: a bare back chevron, then the title, both on the left */
+  body[data-route="categories"] .header-row, body[data-route="category"] .header-row { justify-content: flex-start; gap: 0.2rem; }
+  body[data-route="categories"] #backHome, body[data-route="category"] #backHome {
+    position: relative; border: 0; background: none; width: 1.7rem; height: 2rem; border-radius: 0; margin-left: -0.45rem; color: var(--ink);
+  }
+  body[data-route="categories"] #backHome svg, body[data-route="category"] #backHome svg { width: 1.8rem; height: 1.8rem; }
+  body[data-route="categories"] #backHome::after, body[data-route="category"] #backHome::after { content: ""; position: absolute; inset: -0.5rem -0.3rem; }
   .iconbtn svg { width: 1.05rem; height: 1.05rem; }
   .sync-pill {
     margin-top: 0.5rem; border: 0; background: var(--line-soft); padding: 0.25rem 0.7rem 0.25rem 0.55rem;
