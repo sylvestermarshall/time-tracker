@@ -598,6 +598,10 @@
   .cg-preview { display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 0.9rem; background: var(--field); border-radius: var(--radius-control); }
   .cg-prev-sq { width: 1.4rem; height: 1.4rem; }
   .cg-sq { width: 1.2rem; height: 1.2rem; }
+  #tasklibList .cg-row { position: relative; }
+  #tasklibList .cg-row .wp-info-btn.cat-count { font: inherit; font-size: 0.9rem; padding: 0.3rem 0.2rem; color: var(--ink-faint); white-space: nowrap; border-radius: 6px; }
+  #tasklibList .cg-row .wp-info-btn.cat-count:hover { color: var(--ink); }
+  #tasklibList .cg-row .wp-info { cursor: default; }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .sb-sheet-sub { font-size: 0.8rem; color: var(--ink-faint); margin-top: 0.1rem; }
   .field-err { color: var(--danger); font-size: 0.8rem; margin-top: 0.35rem; min-height: 1.1em; }
@@ -2879,7 +2883,12 @@
         var n = groupCategoryCount(g.id);
         return '<div class="cat-row cg-row" role="button" tabindex="0" data-edit-group="' + escapeHtml(g.id) + '">' +
           '<span class="cat-name"><span class="cat-sq cg-sq" style="background:' + g.color + '"></span>' + escapeHtml(g.name) + "</span>" +
-          '<span class="cat-count">' + n + (n === 1 ? " category" : " categories") + "</span>" +
+          '<button type="button" class="wp-info-btn cat-count" aria-expanded="false" aria-label="Show categories in ' + escapeHtml(g.name) + '">' + n + (n === 1 ? " category" : " categories") + "</button>" +
+          '<div class="wp-info" hidden role="dialog" aria-label="Categories in ' + escapeHtml(g.name) + '">' +
+            '<button type="button" class="wp-info-close" aria-label="Close"><i data-lucide="x"></i></button>' +
+            (n ? "<p>" + manageableCategories().filter(function (c) { return state.catGroups[c] === g.id; })
+                .sort(function (x, y) { return x.localeCompare(y); }).map(escapeHtml).join("<br>") + "</p>"
+               : "<p>No categories in this group yet.</p>") + "</div>" +
           '<div class="sb-more-wrap"><button type="button" class="dots-btn group-more" aria-label="Options for ' + escapeHtml(g.name) + '" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>' +
             '<div class="sb-more-menu cat-menu" role="menu" hidden>' +
               '<button type="button" role="menuitem" class="sb-more-item" data-act="edit-group">Edit</button>' +
@@ -6782,6 +6791,17 @@
     var gRow = ev.target.closest("[data-edit-group]");
     if (gRow) {
       var gid = gRow.dataset.editGroup;
+      // the category count opens the same kind of info box as the chart ⓘ buttons
+      var cb = ev.target.closest(".wp-info-btn"), cc = ev.target.closest(".wp-info-close");
+      if (cb || cc) {
+        var box = gRow.querySelector(".wp-info"), open = cb ? box.hidden : false;
+        closeInfoBoxes(); closeCatMenus();
+        box.hidden = !open;
+        gRow.querySelector(".wp-info-btn").setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) placeInfoBox(gRow, box, gRow.querySelector(".wp-info-btn"));
+        return;
+      }
+      if (ev.target.closest(".wp-info")) return;
       if (ev.target.closest(".group-more")) { toggleCatMenu(ev.target.closest(".group-more")); return; }
       var gAct = ev.target.closest("[data-act]");
       closeCatMenus();
@@ -6803,17 +6823,6 @@
     }
     var dots = ev.target.closest(".task-more");
     if (dots) { toggleCatMenu(dots); return; }
-  });
-  // the ⓘ next to "Duration": same info box as the Day comparison charts
-  tasklibList.addEventListener("click", function (ev) {
-    var ib = ev.target.closest(".wp-info-btn"), ic = ev.target.closest(".wp-info-close");
-    if (!ib && !ic) return;
-    var head = (ib || ic).closest(".task-head"), box = head.querySelector(".wp-info"), btn = head.querySelector(".wp-info-btn");
-    var open = ib ? box.hidden : false;
-    closeInfoBoxes();
-    box.hidden = !open;
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) placeInfoBox(head, box, btn);
   });
   // inline duration: set, change or clear the task's default without opening the editor
   tasklibList.addEventListener("change", function (ev) {
