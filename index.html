@@ -255,7 +255,12 @@
   .goals-empty { color: var(--ink-faint); font-size: 0.9rem; padding: 1.5rem 0; }
 
   /* ---------- menu page ---------- */
-  .menu-row { cursor: pointer; }
+  /* grouped menu: one shared container per group, rows separated by hairlines, 24px between groups */
+  .menu-group { background: var(--surface); border-radius: 12px; overflow: hidden; margin-bottom: 24px; }
+  .menu-group:last-child { margin-bottom: 0; }
+  .menu-row { display: flex; align-items: center; gap: 0.8rem; min-height: 3.3rem; padding: 0.7rem 1rem; cursor: pointer; border-bottom: 1px solid var(--line); -webkit-tap-highlight-color: transparent; }
+  .menu-group .menu-row:last-child { border-bottom: 0; }
+  .menu-row:active { background: var(--accent-soft); }
   .set-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; cursor: pointer; }
   .set-text small { display: block; margin-top: 0.15rem; color: var(--ink-faint); }
   .switch {
@@ -270,7 +275,7 @@
   .switch:checked::after { transform: translateX(1.2rem); }
   .menu-row svg { width: 1.15rem; height: 1.15rem; flex-shrink: 0; }
   .menu-row svg:first-of-type { color: var(--accent); }
-  .menu-row-label { flex: 1; font-weight: 700; }
+  .menu-row-label { flex: 1; font-weight: 500; }
   .menu-row svg:last-of-type { color: var(--ink-faint); }
 
   /* ---------- ABC thought-record page ---------- */
@@ -2631,7 +2636,7 @@
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
     var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isRoutines || isSettings || isArrange || isPulseCats || isChatgpt;
-    document.getElementById("backHome").hidden = isScheduleBeta;
+    document.getElementById("backHome").hidden = isScheduleBeta || isMenu;
     // Overview has no title or back button: the tab bar is the way around
     document.querySelector("header.top .header-row").hidden = isOverview;
     document.getElementById("daynav").hidden = !dated;
@@ -3060,24 +3065,34 @@
   }
 
   // ---------- menu page: hub for pages that moved off the bottom tab bar ----------
-  var MENU_ITEMS = [
-    { act: "menu-routines", icon: "repeat", label: "Routines", go: goToRoutines },
-    { act: "menu-categories", icon: "layout-grid", label: "Categories and tasks", go: goToCategories },
-    { act: "menu-compare", icon: "git-compare", label: "Compare", go: goToCompare },
-    { act: "menu-goals", icon: "target", label: "Goals", go: goToGoals },
-    { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
-    { act: "menu-chatgpt", icon: "message-square", label: "ChatGPT", go: goToChatgpt },
-    { act: "menu-settings", icon: "settings", label: "Settings", go: goToSettings },
-    { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp }
+  // three groups, shown as shared containers with no headings
+  var MENU_GROUPS = [
+    [
+      { act: "menu-categories", icon: "layout-grid", label: "Categories & tasks", go: goToCategories },
+      { act: "menu-routines", icon: "repeat", label: "Routines", go: goToRoutines },
+      { act: "menu-goals", icon: "target", label: "Goals & limits", go: goToGoals }
+    ],
+    [
+      { act: "menu-compare", icon: "git-compare", label: "Compare days", go: goToCompare },
+      { act: "menu-trend", icon: "trending-up", label: "Category trends", go: goToTrend },
+      { act: "menu-chatgpt", icon: "message-square", label: "ChatGPT reports", go: goToChatgpt }
+    ],
+    [
+      { act: "menu-settings", icon: "settings", label: "Settings", go: goToSettings },
+      { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp }
+    ]
   ];
+  var MENU_ITEMS = [].concat.apply([], MENU_GROUPS);
   function renderMenu() {
     document.getElementById("pageTitle").textContent = "Menu";
-    document.getElementById("menuList").innerHTML = MENU_ITEMS.map(function (m) {
-      return '<div class="goal-row menu-row" data-act="' + m.act + '">' +
+    document.getElementById("menuList").innerHTML = MENU_GROUPS.map(function (grp) {
+      return '<div class="menu-group">' + grp.map(function (m) {
+      return '<div class="menu-row" role="button" tabindex="0" data-act="' + m.act + '">' +
         '<i data-lucide="' + m.icon + '"></i>' +
         '<span class="menu-row-label">' + m.label + "</span>" +
         '<i data-lucide="chevron-right"></i>' +
       "</div>";
+      }).join("") + "</div>";
     }).join("");
   }
 
@@ -6116,6 +6131,9 @@
     var btn = ev.target.closest(".tab-btn");
     if (!btn) return;
     TAB_ACTIONS[btn.dataset.tab]();
+  });
+  document.getElementById("menuList").addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" && ev.target.classList.contains("menu-row")) ev.target.click();
   });
   document.getElementById("menuList").addEventListener("click", function (ev) {
     var row = ev.target.closest(".menu-row");
