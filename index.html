@@ -611,20 +611,17 @@
   #tasklibList .cg-row .wp-info-btn.cat-count:hover { color: var(--ink); }
   #tasklibList .cg-row .wp-info { cursor: default; left: auto; right: 3.2rem; width: max-content; max-width: min(18rem, calc(100% - 1.5rem)); }
   /* ---------- CBT ---------- */
-  .cbt-sec { border-bottom: 1px solid var(--line); }
-  .cbt-sec-h { display: flex; align-items: baseline; gap: 0.8rem; width: 100%; padding: 0.85rem 0.1rem; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
-  .cbt-lbl { flex: 0 0 auto; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-faint); min-width: 5.5rem; }
-  .cbt-sec.active .cbt-lbl { color: var(--accent); }
-  .cbt-sum { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 0.95rem; }
-  .cbt-sec.active .cbt-sum { display: none; }
-  .cbt-sum:empty::before { content: "—"; color: var(--ink-faint); }
-  .cbt-body { padding: 0 0 1rem; }
-  .cbt-body[hidden] { display: none; }
-  .cbt-body textarea { width: 100%; min-height: 3.2rem; resize: none; margin-top: 0.6rem; font: inherit; font-size: 0.95rem; }
-  .cbt-sugs { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; }
+  .cbt-sitbtn { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: 100%; font: inherit; font-size: 0.95rem; text-align: left; background: var(--field); color: var(--ink); border: 1px solid var(--field); border-radius: var(--radius-control); padding: 0.6rem 0.75rem; cursor: pointer; }
+  .cbt-sitbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .cbt-sitval.empty { color: var(--ink-faint); }
+  .cbt-sitbtn svg { width: 1.1rem; height: 1.1rem; color: var(--ink-faint); flex: 0 0 auto; }
+  .cbt-sitpanel { margin-top: 0.6rem; }
+  .cbt-sitpanel[hidden] { display: none; }
+  .cbt-sitpanel .cbt-other { margin-top: 0.6rem; }
+  .cbt-sheet textarea { width: 100%; min-height: 2.6rem; resize: none; overflow: hidden; font: inherit; font-size: 0.95rem; }
+  .cbt-sugs { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; margin-top: 0.6rem; }
   .cbt-sugs .chip { white-space: normal; text-align: left; border-radius: 12px; max-width: 100%; }
   .cbt-sugs:empty { display: none; }
-  .cbt-next { margin-top: 0.9rem; width: 100%; }
   .cbt-card-btn { margin-top: 0.35rem; align-self: flex-start; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 0.78rem; font-weight: 700; padding: 0.2rem 0.7rem; border-radius: 999px; cursor: pointer; }
   .cbt-log-btn { margin-top: 0.4rem; }
   .cbt-date { margin: 1.3rem 0 0.4rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
@@ -4760,6 +4757,7 @@
     });
   }
   // opts: { situation (preselected), entry (edit), reminder {dayK, token} }
+  // one continuous scrolling form: Situation, Thought, Feelings, What I did — all always visible, fillable in any order
   function openCbtForm(opts) {
     if (sbQuickEl) return;
     opts = opts || {};
@@ -4773,30 +4771,28 @@
     };
     var options = cbtSituationOptions();
     var inOptions = function (n) { return options.some(function (o) { return o.name.toLowerCase() === n.toLowerCase(); }); };
-    // a situation that isn't one of the suggested tasks is shown under "Other" (a preselected trigger task gets its own chip)
+    // a preselected trigger task gets its own chip; an edited entry's own wording lives under "Other"
     if (d.situation && !inOptions(d.situation) && !editing) options.unshift({ name: d.situation, now: false });
     var otherMode = !!(d.situation && !inOptions(d.situation) && editing);
-    var cur = editing ? -1 : (d.situation ? 1 : 0);
     var plain = function (n) { return '<button type="button" class="chip" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + "</button>"; };
-    var sec = function (i, label, body) {
-      return '<div class="cbt-sec" data-sec="' + i + '"><button type="button" class="cbt-sec-h" data-go="' + i + '"><span class="cbt-lbl">' + label +
-        '</span><span class="cbt-sum"></span></button><div class="cbt-body" hidden>' + body + "</div></div>";
-    };
     var el = document.createElement("div");
     el.className = "sb-sheet-wrap sbq-wrap";
     el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet cbt-sheet">' +
       '<div class="sb-sheet-head"><div class="sb-sheet-title">' + (editing ? "Edit CBT entry" : "CBT entry") + "</div>" +
         '<button type="button" class="iconbtn cbt-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
-      sec(0, "Situation", '<div class="sbq-chips cbt-sit">' + options.map(function (o) {
+      '<div class="field"><label class="lbl">Situation</label>' +
+        '<button type="button" class="cbt-sitbtn" aria-expanded="false"><span class="cbt-sitval"></span><i data-lucide="chevron-down"></i></button>' +
+        '<div class="cbt-sitpanel" hidden><div class="sbq-chips cbt-sit">' + options.map(function (o) {
           return '<button type="button" class="chip' + (o.now ? " is-now" : "") + '" data-sit="' + escapeHtml(o.name) + '">' + escapeHtml(o.name) + "</button>";
         }).join("") + '<button type="button" class="chip" data-sit-other="1">Other</button></div>' +
-        '<input type="text" class="cbt-other" hidden placeholder="What was the situation?" enterkeyhint="next" autocomplete="off" style="margin-top:0.6rem;">') +
-      sec(1, "Thought", '<div class="cbt-sugs" data-for="thought"></div><textarea class="cbt-thought" rows="2" placeholder="What went through your mind?" enterkeyhint="next"></textarea>') +
-      sec(2, "Feelings", '<div class="sbq-chips" data-kind="feelings">' + chipNames("feelings").map(plain).join("") +
-        '<button type="button" class="chip sbq-add"><i data-lucide="plus"></i>Add</button></div>' +
-        '<button type="button" class="btn btn-ghost cbt-next">Next</button>') +
-      sec(3, "What I did", '<div class="cbt-sugs" data-for="did"></div><textarea class="cbt-did" rows="2" placeholder="What did you do?" enterkeyhint="done"></textarea>') +
-      '<div class="form-actions"><button type="button" class="btn btn-primary cbt-save" disabled>Save</button></div></div>';
+        '<input type="text" class="cbt-other" hidden placeholder="What was the situation?" enterkeyhint="next" autocomplete="off"></div></div>' +
+      '<div class="field"><label class="lbl">Thought</label><textarea class="cbt-thought" rows="1" placeholder="What went through your mind?" enterkeyhint="next"></textarea>' +
+        '<div class="cbt-sugs" data-for="thought"></div></div>' +
+      '<div class="field cbt-feel-field"><label class="lbl">Feelings</label><div class="sbq-chips" data-kind="feelings">' + chipNames("feelings").map(plain).join("") +
+        '<button type="button" class="chip sbq-add"><i data-lucide="plus"></i>Add</button></div></div>' +
+      '<div class="field"><label class="lbl">What I did</label><textarea class="cbt-did" rows="1" placeholder="What did you do?" enterkeyhint="done"></textarea>' +
+        '<div class="cbt-sugs" data-for="did"></div></div>' +
+      '<div class="form-actions"><button type="button" class="btn btn-primary cbt-save" disabled>Save entry</button></div></div>';
     document.body.appendChild(el);
     sbQuickEl = el;
     var wasPushed = sbHistPushed;
@@ -4804,15 +4800,17 @@
     var close = function () { closeQuickAdd(wasPushed); };
     var q = function (x) { return el.querySelector(x); };
     var thoughtEl = q(".cbt-thought"), didEl = q(".cbt-did"), otherEl = q(".cbt-other"), saveBtn = q(".cbt-save");
+    var sitBtn = q(".cbt-sitbtn"), sitPanel = q(".cbt-sitpanel"), feelBox = q('.sbq-chips[data-kind="feelings"]');
     thoughtEl.value = d.thought; didEl.value = d.did;
     if (otherMode) { otherEl.hidden = false; otherEl.value = d.situation; }
     var chipEd = makeChipEditor(el, {
       chipHtml: function (n) { return plain(n); },
       placeholder: function () { return "New feeling"; },
       create: function (kind, v) { addChip("feelings", v); return v; },
-      onCreated: function (kind, name, chip) { if (d.feelings.indexOf(name) < 0) d.feelings.push(name); syncFeelings(); update(); }
+      onCreated: function (kind, name) { if (d.feelings.indexOf(name) < 0) d.feelings.push(name); syncFeelings(); update(); }
     });
     el.sbqCleanup = chipEd.cleanup;
+    function grow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
     function syncFeelings() {
       el.querySelectorAll('.sbq-chips[data-kind="feelings"] .chip[data-name]').forEach(function (c) { c.classList.toggle("active", d.feelings.indexOf(c.dataset.name) >= 0); });
     }
@@ -4827,32 +4825,18 @@
         return '<button type="button" class="chip" data-sug="' + field + '" data-text="' + escapeHtml(t) + '">' + escapeHtml(t) + "</button>";
       }).join("");
     }
+    function refreshSugs() { sugs("thought"); sugs("did"); }
     function update() {
-      q('.cbt-sec[data-sec="0"] .cbt-sum').textContent = d.situation;
-      q('.cbt-sec[data-sec="1"] .cbt-sum').textContent = d.thought;
-      q('.cbt-sec[data-sec="2"] .cbt-sum').textContent = d.feelings.join(", ");
-      q('.cbt-sec[data-sec="3"] .cbt-sum').textContent = d.did;
-      saveBtn.disabled = !(d.situation && d.thought && d.feelings.length && d.did); // all four sections are required
+      var v = q(".cbt-sitval");
+      v.textContent = d.situation || "Select a situation";
+      v.classList.toggle("empty", !d.situation);
+      saveBtn.disabled = !(d.situation && d.thought && d.feelings.length && d.did); // all four are required
     }
-    function setCur(i, focusIt) {
-      cur = i;
-      el.querySelectorAll(".cbt-sec").forEach(function (sc) {
-        var on = +sc.dataset.sec === i;
-        sc.classList.toggle("active", on);
-        sc.querySelector(".cbt-body").hidden = !on;
-      });
-      if (i === 1) sugs("thought");
-      if (i === 3) sugs("did");
-      if (i === 0) syncSit();
-      if (i === 2) syncFeelings();
-      var target = i === 1 ? thoughtEl : i === 3 ? didEl : (i === 0 && otherMode ? otherEl : null);
-      var sc = i >= 0 ? q('.cbt-sec[data-sec="' + i + '"]') : null;
-      if (target && focusIt !== false) target.focus({ preventScroll: true });
-      if (sc) setTimeout(function () { sc.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 60);
-    }
+    function setSitOpen(on) { sitPanel.hidden = !on; sitBtn.setAttribute("aria-expanded", on ? "true" : "false"); if (on) syncSit(); }
     function pickSituation(name) {
       d.situation = name; otherMode = false; otherEl.hidden = true;
-      update(); syncSit(); setCur(1);
+      update(); syncSit(); refreshSugs(); setSitOpen(false);
+      thoughtEl.focus({ preventScroll: true });
     }
     el.addEventListener("click", function (ev) {
       if (ev.target.closest(".cbt-close") || ev.target.classList.contains("sb-sheet-backdrop")) { close(); return; }
@@ -4867,8 +4851,7 @@
       if (chipEd.editing()) { chipEd.disarm(); return; }
       var add = ev.target.closest(".sbq-add");
       if (add) { chipEd.startAdd(add); return; }
-      var go = ev.target.closest("[data-go]");
-      if (go) { setCur(+go.dataset.go); return; }
+      if (ev.target.closest(".cbt-sitbtn")) { setSitOpen(sitPanel.hidden); return; }
       var sit = ev.target.closest("[data-sit]");
       if (sit) { pickSituation(sit.dataset.sit); return; }
       if (ev.target.closest("[data-sit-other]")) {
@@ -4878,34 +4861,46 @@
       var sg = ev.target.closest("[data-sug]");
       if (sg) {
         var inp = sg.dataset.sug === "thought" ? thoughtEl : didEl;
-        inp.value = sg.dataset.text; d[sg.dataset.sug] = sg.dataset.text; update(); inp.focus();
+        inp.value = sg.dataset.text; d[sg.dataset.sug] = sg.dataset.text; grow(inp); update(); inp.focus();
         return;
       }
       var fc = ev.target.closest('.sbq-chips[data-kind="feelings"] .chip[data-name]');
-      if (fc) {
+      if (fc) { // selecting never moves anything or opens the keyboard
         var n = fc.dataset.name, at = d.feelings.indexOf(n);
         if (at >= 0) d.feelings.splice(at, 1); else d.feelings.push(n);
         syncFeelings(); update(); return;
       }
-      if (ev.target.closest(".cbt-next")) { setCur(3); return; }
       if (ev.target.closest(".cbt-save")) save();
     });
     otherEl.addEventListener("input", function () { d.situation = otherEl.value.trim(); update(); });
-    otherEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); d.situation = otherEl.value.trim(); otherEl.blur(); update(); setCur(1); } });
-    thoughtEl.addEventListener("input", function () { d.thought = thoughtEl.value.trim(); update(); });
-    thoughtEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); thoughtEl.blur(); setCur(2, false); } });
-    didEl.addEventListener("input", function () { d.did = didEl.value.trim(); update(); });
+    otherEl.addEventListener("change", refreshSugs);
+    otherEl.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Enter") return;
+      ev.preventDefault();
+      d.situation = otherEl.value.trim(); update(); refreshSugs();
+      if (d.situation) { setSitOpen(false); thoughtEl.focus({ preventScroll: true }); }
+    });
+    thoughtEl.addEventListener("input", function () { d.thought = thoughtEl.value.trim(); grow(thoughtEl); update(); });
+    // Next on the keyboard: put it away and bring the feelings into view (nothing else gets focus)
+    thoughtEl.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Enter") return;
+      ev.preventDefault(); thoughtEl.blur();
+      setTimeout(function () { feelBox.scrollIntoView({ block: "center", behavior: "smooth" }); }, 80);
+    });
+    didEl.addEventListener("input", function () { d.did = didEl.value.trim(); grow(didEl); update(); });
     didEl.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); save(); } });
-    // the field that gets focus scrolls into view above the keyboard
+    // a focused field scrolls into view above the keyboard
     el.addEventListener("focusin", function (ev) {
       if (ev.target.matches("textarea, input")) setTimeout(function () { ev.target.scrollIntoView({ block: "center", behavior: "smooth" }); }, 250);
     });
     el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") close(); });
     function save() {
       if (saveBtn.disabled) {
-        // Enter / Save with something still empty: jump to the first section that needs an answer
-        var missing = !d.situation ? 0 : !d.thought ? 1 : !d.feelings.length ? 2 : 3;
-        setCur(missing);
+        // Enter with something still missing: take the user to it (the keyboard opens only for a text field)
+        if (!d.situation) { setSitOpen(true); sitBtn.scrollIntoView({ block: "center", behavior: "smooth" }); }
+        else if (!d.thought) thoughtEl.focus();
+        else if (!d.feelings.length) feelBox.scrollIntoView({ block: "center", behavior: "smooth" });
+        else didEl.focus();
         return;
       }
       var entry = { id: editing ? editing.id : uid(), at: editing ? editing.at : new Date().toISOString(),
@@ -4913,9 +4908,12 @@
       close();
       saveCbtEntry(entry, opts.reminder);
     }
-    update(); syncFeelings();
+    update(); syncFeelings(); syncSit(); refreshSugs();
+    // no situation yet: show the picker right away; a task-specific entry goes straight to Thought
+    if (!d.situation) setSitOpen(true);
     if (window.lucide) lucide.createIcons();
-    setCur(cur, cur === 0 && !otherMode ? false : true);
+    grow(thoughtEl); grow(didEl);
+    if (d.situation && !editing) thoughtEl.focus({ preventScroll: true });
   }
 
   // ----- the Log CBT offer when a task from "Show CBT for these tasks" is logged -----
