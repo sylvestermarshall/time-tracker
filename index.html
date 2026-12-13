@@ -2831,14 +2831,8 @@
       (tasks.length
         ? '<div class="task-head"><div class="task-head-row"><span class="ov-section-label">Tasks</span>' +
             '<span class="task-head-dur">' +
-            '<button type="button" class="wp-info-btn" aria-label="About duration" aria-expanded="false"><i data-lucide="info"></i></button>' +
             '<span class="ov-section-label">Duration</span></span>' +
-            '<span class="task-head-gap"></span></div>' +
-          '<div class="wp-info" hidden role="dialog" aria-label="About duration">' +
-            '<button type="button" class="wp-info-close" aria-label="Close"><i data-lucide="x"></i></button>' +
-            "<p><b>Bright</b> (e.g. 15m): the default duration you set. It fills in the insert form when you pick this task.</p>" +
-            "<p><b>Small “avg” label</b> (e.g. avg 4m): your average so far, from past logs. Type a duration to set your own default.</p>" +
-            "<p><b>—</b>: no default set yet. Clear the box to remove a default.</p></div></div>" +
+            '<span class="task-head-gap"></span></div></div>' +
           tasks.map(function (t) {
             var dd = state.taskDefaultDur[taskKey(c, t)] || 0;
             var avg = taskAvgMins(stats[taskKey(c, t)]);
