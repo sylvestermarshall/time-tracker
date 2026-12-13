@@ -636,6 +636,11 @@
   .cbt-card .sb-more-wrap { position: relative; flex: 0 0 auto; margin: -0.3rem -0.4rem -0.3rem 0; }
   .cbt-fld + .cbt-fld { margin-top: 0.85rem; }
   .cbt-lbl { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 0.3rem; }
+  .cbt-card .cbt-ans.clampable { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+  .cbt-card.open .cbt-ans.clampable { display: block; overflow: visible; }
+  .cbt-card.nosit .cbt-time { flex: 1; }
+  .cbt-readmore { display: block; margin-top: 0.6rem; padding: 0.2rem 0; border: 0; background: none; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--accent); cursor: pointer; }
+  .cbt-readmore[hidden], .sb-more-item[hidden] { display: none; }
   .cbt-ans { font-size: 0.92rem; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
   .cbt-card > :last-child { margin-bottom: 0; }
   .cbt-card-top:last-child { margin-bottom: 0; }
@@ -1050,6 +1055,7 @@
       <div class="sb-more-wrap hdr-more" id="hdrMoreWrap" hidden>
         <button type="button" class="dots-btn" id="hdrMore" aria-label="Category options" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>
         <div class="sb-more-menu cat-menu" id="hdrMenu" role="menu" hidden>
+          <button type="button" role="menuitem" class="sb-more-item" data-act="manage-cbt" data-cbt-only hidden>Manage CBT reminders</button>
           <button type="button" role="menuitem" class="sb-more-item" data-act="manage-groups" data-list-only>Manage colour groups</button>
           <button type="button" role="menuitem" class="sb-more-item" data-act="rename-cat" data-cat-only>Rename category</button>
           <button type="button" role="menuitem" class="sb-more-item" data-act="group-cat" data-cat-only>Colour group</button>
@@ -2718,7 +2724,10 @@
     document.getElementById("goalsPage").hidden = !isGoals;
     document.getElementById("overviewPage").hidden = !isOverview;
     document.getElementById("categoriesPage").hidden = !isCategories;
-    document.getElementById("hdrMoreWrap").hidden = route !== "category" && route !== "categories";
+    document.getElementById("hdrMoreWrap").hidden = route !== "category" && route !== "categories" && route !== "cbt";
+    var onCbt = route === "cbt";
+    document.querySelectorAll("#hdrMenu [data-cbt-only]").forEach(function (b) { b.hidden = !onCbt; });
+    document.querySelectorAll("#hdrMenu [data-cat-only], #hdrMenu [data-list-only]").forEach(function (b) { b.hidden = onCbt; });
     // the same ⋯ menu serves both pages: a category's own actions, or "Manage colour groups" on the main list
     var onList = route === "categories";
     document.querySelectorAll("#hdrMenu [data-cat-only]").forEach(function (b) { b.style.display = onList ? "none" : ""; });
@@ -5011,10 +5020,12 @@
       html += '<div class="cbt-date">' + escapeHtml(nice) + "</div>";
       // phones: compact expandable cards
       html += byDay[k].map(function (e) {
-        var fld = function (label, val) { return val ? '<div class="cbt-fld"><div class="cbt-lbl">' + label + '</div><div class="cbt-ans">' + escapeHtml(val) + "</div></div>" : ""; };
-        return '<div class="cbt-card" data-id="' + e.id + '">' +
-          '<div class="cbt-card-top"><span class="cbt-sit">' + (e.situation ? escapeHtml(e.situation) : dash) + '</span><span class="cbt-time">' + cbtTimeStr(e.at) + "</span>" + menu(e.id) + "</div>" +
-          fld("Thought", e.thought) + fld("Feelings", e.feelings.join(", ")) + fld("What I did", e.did) + "</div>";
+        var open = !!cbtOpen[e.id];
+        var fld = function (label, val, clamp) { return val ? '<div class="cbt-fld"><div class="cbt-lbl">' + label + '</div><div class="cbt-ans' + (clamp ? " clampable" : "") + '">' + escapeHtml(val) + "</div></div>" : ""; };
+        return '<div class="cbt-card' + (open ? " open" : "") + (cbtFilter ? " nosit" : "") + '" data-id="' + e.id + '">' +
+          '<div class="cbt-card-top">' + (cbtFilter ? "" : '<span class="cbt-sit">' + (e.situation ? escapeHtml(e.situation) : dash) + "</span>") + '<span class="cbt-time">' + cbtTimeStr(e.at) + "</span>" + menu(e.id) + "</div>" +
+          fld("Thought", e.thought, true) + fld("Feelings", e.feelings.join(", "), false) + fld("What I did", e.did, true) +
+          '<button type="button" class="cbt-readmore" hidden>' + (open ? "Show less" : "Read more") + "</button></div>";
       }).join("");
       // wider screens: a four-column table
       html += '<table class="cbt-table"><thead><tr><th style="width:22%">Situation</th><th style="width:30%">Thought</th><th style="width:18%">Feelings</th><th>What I did</th><th style="width:2.6rem"></th></tr></thead><tbody>' +
@@ -5024,24 +5035,9 @@
             "<td>" + (e.did ? escapeHtml(e.did) : dash) + "</td><td>" + menu(e.id) + "</td></tr>";
         }).join("") + "</tbody></table>";
     });
-    // recurring triggers
-    html += '<div class="cbt-trig"><label class="lbl">Show CBT for these tasks</label><div class="cbt-trig-chips">' +
-      (chipNames("cbttrig").map(function (n) {
-        return '<span class="chip">' + escapeHtml(n) + '<button type="button" class="cbt-x" data-act="cbt-trig-del" data-name="' + escapeHtml(n) + '" aria-label="Remove ' + escapeHtml(n) + '">&times;</button></span>';
-      }).join("") || '<span style="color:var(--ink-faint);font-size:0.85rem;">None yet. A “Log CBT” option appears when you log one of these tasks.</span>') +
-      '</div><div class="cbt-trig-add"><div class="input-clear-wrap"><input type="text" class="cbt-trig-in" placeholder="Add a task, e.g. Daydreaming" autocomplete="off" enterkeyhint="done">' +
-      '<div class="ac-list cbt-trig-ac" hidden></div></div><button type="button" class="btn btn-ghost" data-act="cbt-trig-add">Add</button></div></div>';
-    var keepFocus = document.activeElement && document.activeElement.classList.contains("cbt-trig-in") ? document.activeElement.value : null;
     cbtBody.innerHTML = html;
-    var tin = cbtBody.querySelector(".cbt-trig-in");
-    var addTrig = function (name) {
-      name = (name || tin.value).trim().replace(/\s+/g, " ");
-      if (!name || cbtMatches(name)) { tin.value = ""; return; }
-      tin.value = "";
-      addChip("cbttrig", name);
-    };
-    wireTaskAc(tin, cbtBody.querySelector(".cbt-trig-ac"), function (name) { addTrig(name); }, function () { addTrig(); });
-    if (keepFocus !== null) { tin.value = keepFocus; tin.focus(); }
+    cbtMeasure();
+    if (cbtManageEl && cbtManageEl === sbQuickEl) cbtManageFill();
   }
   cbtBody.addEventListener("change", function (ev) {
     if (ev.target.id === "cbtFilter") { cbtFilter = ev.target.value; renderCbtPage(); if (window.lucide) lucide.createIcons(); }
@@ -5058,25 +5054,74 @@
         confirmDialog("Delete this entry?", "It will be removed from your CBT journal.", "Delete", function () { deleteCbtEntry(id); });
         return;
       }
-      if (act.dataset.act === "cbt-trig-del") {
-        var nm = act.dataset.name; removeChip("cbttrig", nm); return;
-      }
-      if (act.dataset.act === "cbt-trig-add") {
-        var inp = cbtBody.querySelector(".cbt-trig-in"), v = inp.value.trim().replace(/\s+/g, " ");
-        if (v && !cbtMatches(v)) addChip("cbttrig", v);
-        inp.value = "";
-        return;
-      }
     }
   });
-  cbtBody.addEventListener("keydown", function (ev) {
-    if (ev.key === "Enter" && ev.target.classList.contains("cbt-trig-in") && !ev.defaultPrevented) {
-      ev.preventDefault();
-      var v = ev.target.value.trim().replace(/\s+/g, " ");
-      if (v && !cbtMatches(v)) addChip("cbttrig", v);
-      ev.target.value = "";
-    }
+  // Read more / Show less
+  cbtBody.addEventListener("click", function (ev) {
+    var more = ev.target.closest(".cbt-readmore");
+    if (!more) return;
+    var card = more.closest(".cbt-card");
+    card.classList.toggle("open");
+    cbtOpen[card.dataset.id] = card.classList.contains("open");
+    more.textContent = card.classList.contains("open") ? "Show less" : "Read more";
   });
+  // show "Read more" only where Thought or What I did runs past three lines
+  function cbtMeasure() {
+    cbtBody.querySelectorAll(".cbt-card").forEach(function (card) {
+      var btn = card.querySelector(".cbt-readmore");
+      if (!btn) return;
+      if (card.classList.contains("open")) { btn.hidden = false; return; }
+      var over = false;
+      card.querySelectorAll(".cbt-ans.clampable").forEach(function (a) { if (a.scrollHeight > a.clientHeight + 1) over = true; });
+      btn.hidden = !over;
+    });
+  }
+  window.addEventListener("resize", function () { if (route === "cbt") cbtMeasure(); });
+
+  // Manage CBT reminders: the tasks that offer "Log CBT" — full screen on phones, a modal on desktop
+  var cbtManageEl = null;
+  function cbtManageFill() {
+    var box = cbtManageEl.querySelector(".cbt-trig-chips");
+    box.innerHTML = chipNames("cbttrig").map(function (n) {
+      return '<span class="chip">' + escapeHtml(n) + '<button type="button" class="cbt-x" data-act="cbt-trig-del" data-name="' + escapeHtml(n) + '" aria-label="Remove ' + escapeHtml(n) + '">&times;</button></span>';
+    }).join("") || '<span style="color:var(--ink-faint);font-size:0.85rem;">None yet. A “Log CBT” option appears when you log one of these tasks.</span>';
+  }
+  function openCbtManage() {
+    if (sbQuickEl) return;
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet cbt-sheet">' +
+      '<div class="sb-sheet-head"><div class="sb-sheet-title">Manage CBT reminders</div>' +
+      '<button type="button" class="iconbtn cbt-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+      '<div class="cbt-trig"><label class="lbl">Show CBT for these tasks</label><div class="cbt-trig-chips"></div>' +
+      '<div class="cbt-trig-add"><div class="input-clear-wrap"><input type="text" class="cbt-trig-in" placeholder="Add a task, e.g. Daydreaming" autocomplete="off" enterkeyhint="done">' +
+      '<div class="ac-list cbt-trig-ac" hidden></div></div><button type="button" class="btn btn-ghost" data-act="cbt-trig-add">Add</button></div></div></div>';
+    document.body.appendChild(el);
+    sbQuickEl = el; cbtManageEl = el;
+    el.sbqCleanup = function () { cbtManageEl = null; };
+    syncSheetHistory(true);
+    var tin = el.querySelector(".cbt-trig-in");
+    var addTrig = function (name) {
+      name = (name || tin.value).trim().replace(/\s+/g, " ");
+      tin.value = "";
+      if (!name || cbtMatches(name)) return;
+      addChip("cbttrig", name);
+    };
+    wireTaskAc(tin, el.querySelector(".cbt-trig-ac"), function (name) { addTrig(name); }, function () { addTrig(); });
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".cbt-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
+      var act = ev.target.closest("[data-act]");
+      if (!act) return;
+      if (act.dataset.act === "cbt-trig-del") removeChip("cbttrig", act.dataset.name);
+      else if (act.dataset.act === "cbt-trig-add") addTrig();
+    });
+    el.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") closeQuickAdd();
+      else if (ev.key === "Enter" && ev.target === tin && !ev.defaultPrevented) { ev.preventDefault(); addTrig(); }
+    });
+    cbtManageFill();
+    if (window.lucide) lucide.createIcons();
+  }
   document.getElementById("cbtFab").addEventListener("click", function () { openCbtForm({}); });
 
   // swipe up on the floating button (a plain tap still does what it always did)
@@ -7365,6 +7410,7 @@
     if (!act) return;
     closeCatMenus();
     var oldName = catDetail;
+    if (act.dataset.act === "manage-cbt") { openCbtManage(); return; }
     if (act.dataset.act === "rename-cat") {
       askText("Rename category", "Category name", oldName, function (newName) {
         catDetail = newName.trim();
