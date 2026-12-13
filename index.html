@@ -1066,12 +1066,6 @@
   var flushing = false, retryCount = 0;
   var syncMode = "init";
   var viewDate = todayKey();
-  // per-viewer display choice: count overlapping ("alongside") time only as
-  // the focus-split share actually spent on each task, rather than the full
-  // overlapping duration. Data itself is never changed by this.
-  var EXACT_ONLY_KEY = "time-tracker-exact-only";
-  var exactOnly = false;
-  try { exactOnly = localStorage.getItem(EXACT_ONLY_KEY) === "1"; } catch (e) {}
   var route = "home";              // home · day · overview · goals · categories · menu · compare
   var goalsView = "categories";    // within the goals route: "categories" or "tasks"
   // compare route's own two dates + up to 3 categories — independent of the
@@ -2229,7 +2223,7 @@
     return finish();
   }
   // milliseconds each non-stop entry on `dayK` counts for in totals: its full
-  // duration normally, or — in exact-only mode — just its focus-split share
+  // duration, or just its focus-split share
   // for entries that overlapped anything (solo entries are unchanged)
   function creditedMsByEntry(dayK) {
     var now = Date.now(), isToday = dayK === todayKey();
@@ -2240,12 +2234,12 @@
       var e = r.endAt ? new Date(r.endAt).getTime() : (r.ongoing && isToday ? now : null);
       credit[r.entry.id] = e == null ? 0 : Math.max(0, e - s);
     });
-    if (exactOnly) {
-      var split = computeFocusSplit(dayK);
-      Object.keys(credit).forEach(function (id) {
-        if (split.overlapped[id]) credit[id] = (split.minutes[id] || 0) * 60000;
-      });
-    }
+    // old overlapping ("alongside") entries count only the share of time actually
+    // spent on each; everything else is its full duration
+    var split = computeFocusSplit(dayK);
+    Object.keys(credit).forEach(function (id) {
+      if (split.overlapped[id]) credit[id] = (split.minutes[id] || 0) * 60000;
+    });
     return credit;
   }
   // overview only: show what the day's plan (Schedule Beta) adds up to
@@ -2255,25 +2249,6 @@
     return '<label class="check-row exact-only-row"><input type="checkbox" class="ov-scheduled-toggle"' +
       (overviewShowScheduled ? " checked" : "") + "> Show scheduled duration (the whole plan)</label>";
   }
-  function exactToggleHtml() {
-    return '<label class="check-row exact-only-row"><input type="checkbox" class="exact-only-toggle"' +
-      (exactOnly ? " checked" : "") + "> Show exact duration only</label>";
-  }
-  // which of the given (currently ongoing) rows has focus right now, for the
-  // Home pill row's highlighted state — same "latest applicable switch, else
-  // whoever started first" rule computeFocusSplit uses per segment, just
-  // evaluated at "now" instead of walked across a whole day
-  function currentActiveEntryId(rows) {
-    var ids = rows.map(function (r) { return r.entry.id; });
-    var switches = state.focusSwitches || [];
-    for (var i = switches.length - 1; i >= 0; i--) {
-      if (ids.indexOf(switches[i].entryId) !== -1) return switches[i].entryId;
-    }
-    return rows.reduce(function (a, b) {
-      return new Date(a.entry.startAt) <= new Date(b.entry.startAt) ? a : b;
-    }).entry.id;
-  }
-
   // cumulative minutes spent in `cat` on `dayK`, as a step series over
   // minutes-since-midnight (0-1440) — used by the Compare page so two
   // different calendar dates share one time-of-day axis
@@ -3460,8 +3435,7 @@
     var box = document.getElementById("trendBody");
     var cats = manageableCategories().sort(function (a, b) { return a.localeCompare(b); });
 
-    var html = '<p class="goals-intro">Pick a category and a date range to see how much time you spent on it, day by day.</p>' +
-      exactToggleHtml();
+    var html = '<p class="goals-intro">Pick a category and a date range to see how much time you spent on it, day by day.</p>';
 
     if (!cats.length) {
       html += '<p class="goals-empty">No categories yet — log a few entries first.</p>';
@@ -4355,7 +4329,7 @@
     items.sort(function (a, b) { return b.spent - a.spent; });
 
     if (!items.length) {
-      box.innerHTML = overviewToggleHtml() + exactToggleHtml() +
+      box.innerHTML = overviewToggleHtml() +
         '<p class="ov-empty">' + (overviewShowScheduled ? "Nothing scheduled for this day." : "Nothing logged yet for this day.") + "</p>" + pulseSectionHtml();
       return;
     }
@@ -4413,7 +4387,7 @@
       "</div>";
     }).join("");
 
-    box.innerHTML = overviewToggleHtml() + exactToggleHtml() + gist + '<div class="ov-section-label">Where your time went</div>' + list + pulseSectionHtml();
+    box.innerHTML = overviewToggleHtml() + gist + '<div class="ov-section-label">Where your time went</div>' + list + pulseSectionHtml();
   }
 
   // ---------- day export (CSV + a report to paste into ChatGPT) ----------
@@ -5179,14 +5153,6 @@
       return s;
     });
   }
-  // records that `entryId` now has focus, for the Home focus-toggle pill row —
-  // purely additive/append-only, never touches any entry's own start/end
-  function recordFocusSwitch(entryId) {
-    queueMutation(function (s) {
-      s.focusSwitches = (s.focusSwitches || []).concat([{ id: uid(), entryId: entryId, at: new Date().toISOString() }]);
-      return s;
-    });
-  }
   // sets map[key] = value and revives it out of any prior tombstone, or (when
   // value is undefined) clears it and writes a fresh tombstone — the mutation
   // side of the parseTimestamps/tombstoneAllowed/mergeTimestamps protection
@@ -5686,12 +5652,6 @@
       trendStart = dateKey(new Date(Date.now() - (n - 1) * 86400000));
       render();
     }
-  });
-  document.addEventListener("change", function (ev) {
-    if (!ev.target.classList.contains("exact-only-toggle")) return;
-    exactOnly = ev.target.checked;
-    try { localStorage.setItem(EXACT_ONLY_KEY, exactOnly ? "1" : "0"); } catch (e) {}
-    render();
   });
   document.addEventListener("change", function (ev) {
     if (!ev.target.classList.contains("ov-scheduled-toggle")) return;
