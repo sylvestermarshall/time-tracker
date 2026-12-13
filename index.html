@@ -5672,6 +5672,24 @@
       render();
     }
   });
+  // keep a chart's info box fully on screen: below its ⓘ if that fits, else above it,
+  // and never under the floating Logged/Scheduled control or the bottom tab bar
+  function placeInfoBox(card, box, btn) {
+    box.style.top = "";
+    var vh = window.innerHeight, limit = vh, margin = 8;
+    ["ovSeg", "tabbar"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || el.hidden) return;
+      var r = el.getBoundingClientRect();
+      if (r.height && r.top > vh / 2) limit = Math.min(limit, r.top);
+    });
+    limit -= margin;
+    var h = box.offsetHeight, b = btn.getBoundingClientRect(), c = card.getBoundingClientRect();
+    var top = b.bottom + 4;
+    if (top + h > limit) top = b.top - 4 - h;
+    top = Math.max(margin, Math.min(top, limit - h));
+    box.style.top = (top - c.top) + "px";
+  }
   // Day comparison: the ⋯ menu offers Arrange
   document.getElementById("overviewBody").addEventListener("click", function (ev) {
     var more = ev.target.closest("#ovPulseMore"), menu = document.getElementById("ovPulseMenu");
@@ -5687,6 +5705,7 @@
       document.querySelectorAll("#overviewBody .wp-info-btn").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
       box.hidden = !open;
       if (ib) ib.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) placeInfoBox(card, box, ib);
       return;
     }
   });
