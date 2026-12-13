@@ -4245,11 +4245,11 @@
       var status = "", scls = "";
       if (x.uncat) { status = "uncategorised"; }
       else if (x.kind === "invest") {
-        if (!x.goal) status = "no goal set";
+        if (!x.goal) status = "";
         else if (x.spent >= x.goal) { status = "goal met"; scls = "good"; }
         else status = Math.round(x.spent / x.goal * 100) + "% · " + fmtMins(x.goal - x.spent) + " to go";
       } else {
-        if (!x.goal) status = "no limit set";
+        if (!x.goal) status = "";
         else if (x.spent < x.goal) { status = fmtMins(x.goal - x.spent) + " left under limit"; scls = "good"; }
         else if (x.spent === x.goal) { status = "right at the limit"; scls = "good"; }
         else { status = "over by " + fmtMins(x.spent - x.goal); scls = "bad"; }
