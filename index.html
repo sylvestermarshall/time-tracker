@@ -543,7 +543,8 @@
   .ov-row-name { font-weight: 700; display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow-wrap: anywhere; }
   .ov-row-nums { display: flex; align-items: baseline; justify-content: flex-end; gap: 14px; font-family: "JetBrains Mono", monospace; font-size: 0.9rem; color: var(--ink); flex-shrink: 0; white-space: nowrap; }
   .ov-target { font-size: 0.78em; font-weight: 400; color: var(--ink-faint); }
-  .ov-dur { font-weight: 500; }
+  /* a fixed width, so every goal / limit text ends at the same place */
+  .ov-dur { font-weight: 500; min-width: 7ch; text-align: right; }
   #overviewBody .ov-track { height: calc(0.35rem + 2px); }
   #overviewBody .ov-row-name { font-weight: 500; }
   .ov-track { position: relative; height: 0.35rem; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
