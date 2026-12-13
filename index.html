@@ -586,6 +586,18 @@
   .cg-opt .cg-name { flex: 1; }
   .cg-opt svg { width: 1.1rem; height: 1.1rem; color: var(--accent); }
   .cg-opt:active { background: var(--accent-soft); }
+  .cg-opt.cg-act { color: var(--ink-soft); }
+  .cg-opt.cg-act svg { width: 1.1rem; height: 1.1rem; color: var(--ink-faint); }
+  .cg-pal { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.55rem; }
+  .cg-sw { position: relative; aspect-ratio: 1; border: 2px solid transparent; border-radius: 10px; cursor: pointer; padding: 0; }
+  .cg-sw.on { border-color: #fff; box-shadow: 0 0 0 2px var(--bg, #1e1f22) inset; }
+  .cg-sw.on::after { content: "✓"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; text-shadow: 0 0 3px rgba(0,0,0,0.6); }
+  .cg-custom-row { display: flex; gap: 0.6rem; align-items: center; }
+  .cg-custom-row input[type="color"] { width: 3rem; height: 2.6rem; padding: 0; border: 0; background: none; flex: 0 0 auto; cursor: pointer; }
+  .cg-custom-row input[type="text"] { font-family: "JetBrains Mono", monospace; text-transform: uppercase; }
+  .cg-preview { display: flex; align-items: center; gap: 0.7rem; padding: 0.8rem 0.9rem; background: var(--field); border-radius: var(--radius-control); }
+  .cg-prev-sq { width: 1.4rem; height: 1.4rem; }
+  .cg-sq { width: 1.2rem; height: 1.2rem; }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .sb-sheet-sub { font-size: 0.8rem; color: var(--ink-faint); margin-top: 0.1rem; }
   .field-err { color: var(--danger); font-size: 0.8rem; margin-top: 0.35rem; min-height: 1.1em; }
@@ -985,9 +997,10 @@
       <div class="sb-more-wrap hdr-more" id="hdrMoreWrap" hidden>
         <button type="button" class="dots-btn" id="hdrMore" aria-label="Category options" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>
         <div class="sb-more-menu cat-menu" id="hdrMenu" role="menu" hidden>
-          <button type="button" role="menuitem" class="sb-more-item" data-act="rename-cat">Rename category</button>
-          <button type="button" role="menuitem" class="sb-more-item" data-act="group-cat">Colour group</button>
-          <button type="button" role="menuitem" class="sb-more-item danger" data-act="delete-cat">Delete category</button>
+          <button type="button" role="menuitem" class="sb-more-item" data-act="manage-groups" data-list-only>Manage colour groups</button>
+          <button type="button" role="menuitem" class="sb-more-item" data-act="rename-cat" data-cat-only>Rename category</button>
+          <button type="button" role="menuitem" class="sb-more-item" data-act="group-cat" data-cat-only>Colour group</button>
+          <button type="button" role="menuitem" class="sb-more-item danger" data-act="delete-cat" data-cat-only>Delete category</button>
         </div>
       </div>
     </div>
@@ -1340,9 +1353,10 @@
     return null;
   }
 
-  // Colour groups: predefined for now, kept in one place under stable ids so names/colours can become
-  // customisable later without touching category data (state.catGroups only stores category -> group id).
-  var COLOR_GROUPS = [
+  // Colour groups. DEFAULT_COLOR_GROUPS are the starting set (stable ids); anything the user edits is stored in
+  // state.colorGroups (id -> {name, color, created, at}), deletions in state.deletedColorGroups (never re-created),
+  // and state.catGroups only maps category -> group id.
+  var DEFAULT_COLOR_GROUPS = [
     { id: "work",           name: "Blue – Work & Career",         color: "#3b82f6" },
     { id: "learning",       name: "Purple – Learning & Growth",   color: "#9b59b6" },
     { id: "health",         name: "Green – Health & Wellbeing",   color: "#23a55a" },
@@ -1352,11 +1366,28 @@
     { id: "recreation",     name: "Cyan – Recreation",            color: "#22b8cf" },
     { id: "other",          name: "Grey – Other",                 color: "#a0a4ad" }
   ];
-  var NO_GROUP_COLOR = "#6d7078"; // categories without a group: neutral grey
-  function colorGroupById(id) {
-    for (var i = 0; i < COLOR_GROUPS.length; i++) if (COLOR_GROUPS[i].id === id) return COLOR_GROUPS[i];
-    return null;
+  var NO_GROUP_COLOR = "#6d7078"; // unassigned categories: neutral grey, independent of any group
+  var GROUP_PALETTE = ["#ef4444", "#f97316", "#f59e0b", "#eab308", "#84cc16", "#22c55e", "#10b981", "#14b8a6", "#06b6d4", "#0ea5e9",
+    "#3b82f6", "#60a5fa", "#6366f1", "#8b5cf6", "#a855f7", "#d946ef", "#ec4899", "#f43f5e", "#94a3b8", "#a8a29e"];
+  var cgCache = { src: null, del: null, list: null, byId: null };
+  // the groups in effect right now: untouched defaults + edited defaults + custom groups, minus deleted ones
+  function colorGroups() {
+    if (cgCache.src === state.colorGroups && cgCache.del === state.deletedColorGroups) return cgCache.list;
+    var list = [], byId = {}, stored = state.colorGroups || {}, del = state.deletedColorGroups || {};
+    DEFAULT_COLOR_GROUPS.forEach(function (d) {
+      if (del[d.id]) return;
+      var r = stored[d.id];
+      list.push({ id: d.id, name: r ? r.name : d.name, color: r ? r.color : d.color });
+    });
+    Object.keys(stored).filter(function (id) {
+      return !del[id] && !DEFAULT_COLOR_GROUPS.some(function (d) { return d.id === id; });
+    }).sort(function (x, y) { return (stored[x].created || "").localeCompare(stored[y].created || "") || x.localeCompare(y); })
+      .forEach(function (id) { list.push({ id: id, name: stored[id].name, color: stored[id].color }); });
+    list.forEach(function (g) { byId[g.id] = g; });
+    cgCache = { src: state.colorGroups, del: state.deletedColorGroups, list: list, byId: byId };
+    return list;
   }
+  function colorGroupById(id) { colorGroups(); return cgCache.byId[id] || null; }
   function categoryGroup(cat) { return colorGroupById(state.catGroups[cat]); }
   function categoryGroupColor(cat) { var g = categoryGroup(cat); return g ? g.color : NO_GROUP_COLOR; }
   // a task takes the colour of the category it's saved under
@@ -1439,6 +1470,7 @@
       deletedGoals: {}, goalRevivals: {},
       deletedGoalKinds: {}, goalKindRevivals: {},
       deletedCatGroups: {}, catGroupRevivals: {}, catGroupUpdatedAt: {},
+      colorGroups: {}, deletedColorGroups: {},
       deletedTaskDefaultDur: {}, taskDefaultDurRevivals: {},
       abcNotes: [], deletedAbc: {},
       scheduleBetaByDate: normalizeScheduleBetaByDate({}, null)
@@ -1694,6 +1726,16 @@
     }
     // optional colour group per category: category name -> group id (ids stay as-is even if unknown, so future groups survive)
     var catGroupUpdatedAt = parseTimestamps(raw.catGroupUpdatedAt, false);
+    // colour group definitions; a deletion is permanent (ids are never reused), so its record never expires
+    var deletedColorGroups = parseTimestamps(raw.deletedColorGroups, false);
+    var colorGroups = {};
+    if (raw.colorGroups && typeof raw.colorGroups === "object") {
+      Object.keys(raw.colorGroups).forEach(function (k) {
+        var v = raw.colorGroups[k];
+        if (!k || !v || typeof v.name !== "string" || !v.name.trim() || typeof v.color !== "string" || !/^#[0-9a-f]{6}$/i.test(v.color) || deletedColorGroups[k]) return;
+        colorGroups[k] = { name: v.name.trim(), color: v.color.toLowerCase(), created: typeof v.created === "string" ? v.created : "", at: typeof v.at === "string" ? v.at : "" };
+      });
+    }
     var catGroups = {};
     if (raw.catGroups && typeof raw.catGroups === "object") {
       Object.keys(raw.catGroups).forEach(function (k) {
@@ -1772,7 +1814,7 @@
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
-      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt,
+      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt, colorGroups: colorGroups, deletedColorGroups: deletedColorGroups,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       scheduleBetaByDate: normalizeScheduleBetaByDate(raw.scheduleBetaByDate, raw.scheduleBeta)
@@ -1804,6 +1846,12 @@
     var deletedCatGroups = mergeTimestamps(a.deletedCatGroups, b.deletedCatGroups);
     var catGroupRevivals = mergeTimestamps(a.catGroupRevivals, b.catGroupRevivals);
     var catGroupUpdatedAt = mergeTimestamps(a.catGroupUpdatedAt, b.catGroupUpdatedAt);
+    var deletedColorGroups = mergeTimestamps(a.deletedColorGroups, b.deletedColorGroups);
+    var colorGroupsMerged = Object.assign({}, a.colorGroups);
+    Object.keys(b.colorGroups || {}).forEach(function (k) {
+      var mine = colorGroupsMerged[k], theirs = b.colorGroups[k];
+      if (!mine || (theirs.at || "") > (mine.at || "")) colorGroupsMerged[k] = theirs;
+    });
     var deletedTaskDefaultDur = mergeTimestamps(a.deletedTaskDefaultDur, b.deletedTaskDefaultDur);
     var taskDefaultDurRevivals = mergeTimestamps(a.taskDefaultDurRevivals, b.taskDefaultDurRevivals);
     var deletedAbc = mergeTimestamps(a.deletedAbc, b.deletedAbc);
@@ -1870,7 +1918,7 @@
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
-      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt,
+      deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt, colorGroups: colorGroupsMerged, deletedColorGroups: deletedColorGroups,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
       abcNotes: abcNotes, deletedAbc: deletedAbc,
       routines: routines,
@@ -2492,6 +2540,8 @@
     } else if (h === "tasks") {
       // the old Tasks page lives inside each category now
       route = "categories"; location.replace("#categories");
+    } else if (h === "colorgroups") {
+      route = "colorgroups";
     } else if (h === "categories") {
       route = "categories";
     } else if (h.indexOf("category/") === 0) {
@@ -2544,7 +2594,7 @@
     }
     if (route === "overview" && prevRoute !== "overview") overviewOrder = null;
     var isHome = route === "schedulebeta" && !h, isGoals = route === "goals", isOverview = route === "overview";
-    var isCategories = route === "categories" || route === "category", isMenu = route === "menu", isCompare = route === "compare";
+    var isCategories = route === "categories" || route === "category" || route === "colorgroups", isMenu = route === "menu", isCompare = route === "compare";
     var isCompareDetail = route === "compareDetail";
     var isHelp = route === "help";
     var isRoutines = route === "routines";
@@ -2564,7 +2614,11 @@
     document.getElementById("goalsPage").hidden = !isGoals;
     document.getElementById("overviewPage").hidden = !isOverview;
     document.getElementById("categoriesPage").hidden = !isCategories;
-    document.getElementById("hdrMoreWrap").hidden = route !== "category";
+    document.getElementById("hdrMoreWrap").hidden = route !== "category" && route !== "categories";
+    // the same ⋯ menu serves both pages: a category's own actions, or "Manage colour groups" on the main list
+    var onList = route === "categories";
+    document.querySelectorAll("#hdrMenu [data-cat-only]").forEach(function (b) { b.style.display = onList ? "none" : ""; });
+    document.querySelectorAll("#hdrMenu [data-list-only]").forEach(function (b) { b.style.display = onList ? "" : "none"; });
     closeCatMenus();
     document.getElementById("menuPage").hidden = !isMenu;
     document.getElementById("helpPage").hidden = !isHelp;
@@ -2588,6 +2642,8 @@
     function goToOverview(dayK) { location.hash = "#overview/" + (dayK || todayKey()); }
   function goToGoals() { location.hash = "#goals"; }
   function goToCategories() { location.hash = "#categories"; }
+  var cgReturn = "#categories"; // where the back arrow on Manage colour groups goes
+  function goToColorGroups() { location.hash = "#colorgroups"; }
   var catDetail = "", catListScroll = 0;
   function goToMenu() { location.hash = "#menu"; }
   function goToHelp() { location.hash = "#help"; }
@@ -2612,6 +2668,7 @@
     // Arrange belongs to Overview
     if (route === "arrange" || route === "pulsecats") { goToOverview(viewDate); return; }
     if (route === "category") { goToCategories(); return; }
+    if (route === "colorgroups") { location.hash = cgReturn || "#categories"; cgReturn = "#categories"; return; }
     // the detail page's back-chevron returns to Compare, not all the way
     // home — it's a drill-down from there, not its own top-level page
     if (route === "compareDetail") { goToCompare(); return; }
@@ -2628,7 +2685,7 @@
   function renderInner() {
     if (route === "goals") { renderGoals(); return; }
     if (route === "overview") { renderHeads(); renderOverview(); return; }
-    if (route === "categories" || route === "category") { renderCategories(); return; }
+    if (route === "categories" || route === "category" || route === "colorgroups") { renderCategories(); return; }
     if (route === "menu") { renderMenu(); return; }
     if (route === "routines") { renderRoutines(); return; }
     if (route === "help") { renderHelpPage(); return; }
@@ -2814,7 +2871,23 @@
     });
     cats.sort(function (a, b) { return a.localeCompare(b); });
     var inDetail = route === "category";
-    document.getElementById("catFabLabel").textContent = inDetail ? "Add task" : "Add category";
+    document.getElementById("catFabLabel").textContent = route === "colorgroups" ? "Add group" : inDetail ? "Add task" : "Add category";
+    if (route === "colorgroups") {
+      document.getElementById("pageTitle").textContent = "Colour groups";
+      var groups = colorGroups();
+      box.innerHTML = groups.length ? groups.map(function (g) {
+        var n = groupCategoryCount(g.id);
+        return '<div class="cat-row cg-row" role="button" tabindex="0" data-edit-group="' + escapeHtml(g.id) + '">' +
+          '<span class="cat-name"><span class="cat-sq cg-sq" style="background:' + g.color + '"></span>' + escapeHtml(g.name) + "</span>" +
+          '<span class="cat-count">' + n + (n === 1 ? " category" : " categories") + "</span>" +
+          '<div class="sb-more-wrap"><button type="button" class="dots-btn group-more" aria-label="Options for ' + escapeHtml(g.name) + '" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>' +
+            '<div class="sb-more-menu cat-menu" role="menu" hidden>' +
+              '<button type="button" role="menuitem" class="sb-more-item" data-act="edit-group">Edit</button>' +
+              '<button type="button" role="menuitem" class="sb-more-item danger" data-act="delete-group">Delete</button>' +
+            "</div></div></div>";
+      }).join("") : '<p class="goals-empty">No colour groups. Tap Add group to create one.</p>';
+      return;
+    }
     if (!inDetail) {
       document.getElementById("pageTitle").textContent = "Categories";
       if (!cats.length) {
@@ -3379,8 +3452,9 @@
   function openGroupPicker(cat) {
     if (sbQuickEl) return;
     var cur = state.catGroups[cat] || "";
+    if (cur && !colorGroupById(cur)) cur = "";
     var opt = function (id, name, color) {
-      return '<button type="button" class="cg-opt' + (id === cur ? " on" : "") + '" data-group="' + id + '">' +
+      return '<button type="button" class="cg-opt' + (id === cur ? " on" : "") + '" data-group="' + escapeHtml(id) + '">' +
         '<span class="cat-sq" style="background:' + color + '"></span><span class="cg-name">' + escapeHtml(name) + "</span>" +
         (id === cur ? '<i data-lucide="check"></i>' : "") + "</button>";
     };
@@ -3389,10 +3463,27 @@
     el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet">' +
       '<div class="sb-sheet-head"><div><div class="sb-sheet-title">Colour group</div><div class="sb-sheet-sub">' + escapeHtml(cat) + "</div></div>" +
         '<button type="button" class="iconbtn sbc-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
-      COLOR_GROUPS.map(function (g) { return opt(g.id, g.name, g.color); }).join("") +
-      opt("", "No group (neutral grey)", NO_GROUP_COLOR) + "</div>";
+      colorGroups().map(function (g) { return opt(g.id, g.name, g.color); }).join("") +
+      opt("", "No group (neutral grey)", NO_GROUP_COLOR) +
+      '<button type="button" class="cg-opt cg-act" data-act="add-group"><i data-lucide="plus"></i><span class="cg-name">Add colour group</span></button>' +
+      '<button type="button" class="cg-opt cg-act" data-act="manage-groups"><i data-lucide="settings-2"></i><span class="cg-name">Manage colour groups</span></button></div>';
     el.addEventListener("click", function (ev) {
       if (ev.target.closest(".sbc-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
+      var act = ev.target.closest("[data-act]");
+      if (act && act.dataset.act === "add-group") {
+        closeQuickAdd(true); // keep the sheet's history entry: the editor takes over, then we come back
+        openGroupEditor(null, {
+          onSaved: function (id) { setCategoryGroup(cat, id); },
+          onCancel: function () { openGroupPicker(cat); }
+        });
+        return;
+      }
+      if (act && act.dataset.act === "manage-groups") {
+        closeQuickAdd(true); sbHistPushed = false;
+        cgReturn = location.hash || "#categories";
+        goToColorGroups();
+        return;
+      }
       var b = ev.target.closest("[data-group]");
       if (!b) return;
       closeQuickAdd();
@@ -3403,6 +3494,113 @@
     syncSheetHistory(true);
     if (window.lucide) lucide.createIcons();
   }
+
+  // add / edit a colour group: full screen on phones, a modal on desktop
+  // opts: { onSaved(id), onCancel() } — onCancel is for editors opened from another sheet that should be returned to
+  function openGroupEditor(id, opts) {
+    if (sbQuickEl) return;
+    opts = opts || {};
+    var g = id ? colorGroupById(id) : null;
+    if (id && !g) return;
+    var origName = g ? g.name : "", origColor = g ? g.color : GROUP_PALETTE[11];
+    var color = origColor;
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><form class="sb-sheet" role="dialog" aria-modal="true" aria-label="' + (id ? "Edit colour group" : "Add colour group") + '">' +
+      '<div class="sb-sheet-head"><div class="sb-sheet-title">' + (id ? "Edit colour group" : "Add colour group") + "</div>" +
+        '<button type="button" class="iconbtn cge-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+      '<div class="field"><label class="lbl" for="cgName">Group name</label>' +
+        '<input type="text" id="cgName" autocomplete="off" enterkeyhint="done" placeholder="e.g. Hobbies" value="' + escapeHtml(origName) + '">' +
+        '<div class="field-err" id="cgNameErr" role="alert"></div></div>' +
+      '<div class="field"><label class="lbl">Colour</label><div class="cg-pal">' +
+        GROUP_PALETTE.map(function (c) { return '<button type="button" class="cg-sw" data-color="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>'; }).join("") +
+      "</div></div>" +
+      '<div class="field cg-custom"><label class="lbl" for="cgHex">Custom colour</label>' +
+        '<div class="cg-custom-row"><input type="color" id="cgPick" aria-label="Pick a colour">' +
+        '<input type="text" id="cgHex" autocomplete="off" spellcheck="false" maxlength="8" placeholder="#60A5FA"></div>' +
+        '<div class="field-err" id="cgHexErr" role="alert"></div></div>' +
+      '<div class="field"><label class="lbl">Preview</label><div class="cg-preview"><span class="cat-sq cg-prev-sq"></span><span class="cg-prev-name"></span></div></div>' +
+      '<div class="form-actions"><button type="submit" class="btn btn-primary" id="cgSave" disabled>Save changes</button></div></form>';
+    var nameIn = el.querySelector("#cgName"), nameErr = el.querySelector("#cgNameErr"), hexIn = el.querySelector("#cgHex"),
+        hexErr = el.querySelector("#cgHexErr"), pick = el.querySelector("#cgPick"), save = el.querySelector("#cgSave"),
+        prevSq = el.querySelector(".cg-prev-sq"), prevName = el.querySelector(".cg-prev-name");
+    if (!id) save.textContent = "Add group";
+    var paint = function (fromHex) {
+      el.querySelectorAll(".cg-sw").forEach(function (b) { b.classList.toggle("on", b.dataset.color === color.toLowerCase()); });
+      pick.value = color;
+      if (!fromHex) hexIn.value = color.toUpperCase();
+      prevSq.style.background = color;
+    };
+    var validate = function () {
+      var name = nameIn.value.trim(), msg = "";
+      if (name) {
+        var dupe = colorGroups().some(function (x) { return x.id !== id && x.name.trim().toLowerCase() === name.toLowerCase(); });
+        if (dupe) msg = "A colour group with this name already exists.";
+      }
+      nameErr.textContent = msg;
+      prevName.textContent = name || "Group name";
+      var hexOk = !hexErr.textContent;
+      var changed = !id || name !== origName || color.toLowerCase() !== origColor.toLowerCase();
+      save.disabled = !name || !!msg || !hexOk || !changed;
+      return !save.disabled;
+    };
+    var setColor = function (c, fromHex) { color = c.toLowerCase(); hexErr.textContent = ""; paint(fromHex); validate(); };
+    el.querySelector(".cg-pal").addEventListener("click", function (ev) {
+      var b = ev.target.closest(".cg-sw"); if (b) setColor(b.dataset.color);
+    });
+    pick.addEventListener("input", function () { setColor(pick.value); });
+    hexIn.addEventListener("input", function () {
+      var v = hexIn.value.trim().replace(/^#/, "");
+      if (/^[0-9a-f]{6}$/i.test(v)) setColor("#" + v, true);
+      else { hexErr.textContent = "Enter a 6-digit HEX code, like #60A5FA."; validate(); }
+    });
+    nameIn.addEventListener("input", validate);
+    var cancel = function () { if (opts.onCancel) { closeQuickAdd(true); opts.onCancel(); } else closeQuickAdd(); };
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".cge-close") || ev.target.classList.contains("sb-sheet-backdrop")) cancel();
+    });
+    el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") cancel(); });
+    el.querySelector("form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      if (!validate()) return;
+      var name = nameIn.value.trim();
+      closeQuickAdd();
+      var gid = saveColorGroup(id, name, color);
+      if (opts.onSaved) opts.onSaved(gid);
+    });
+    document.body.appendChild(el);
+    sbQuickEl = el;
+    syncSheetHistory(true);
+    paint(false); validate();
+    if (window.lucide) lucide.createIcons();
+    if (!id) nameIn.focus();
+  }
+
+  // plain yes/no pop-up (same look as the rename pop-up)
+  function confirmDialog(title, text, okLabel, onOk) {
+    var el = document.createElement("div");
+    el.className = "modal-backdrop open ask-modal";
+    el.innerHTML = '<div class="modal" role="alertdialog" aria-modal="true" aria-label="' + escapeHtml(title) + '"><h2>' + escapeHtml(title) + "</h2>" +
+      '<p class="note">' + text + "</p>" +
+      '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-act="cf-cancel">Cancel</button>' +
+      '<button type="button" class="btn btn-primary" data-act="cf-ok" style="background:var(--danger);">' + escapeHtml(okLabel) + "</button></div></div>";
+    var close = function () { el.remove(); window.removeEventListener("hashchange", close); };
+    el.addEventListener("click", function (ev) {
+      if (ev.target === el || ev.target.closest('[data-act="cf-cancel"]')) close();
+      else if (ev.target.closest('[data-act="cf-ok"]')) { close(); onOk(); }
+    });
+    el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") close(); });
+    window.addEventListener("hashchange", close);
+    document.body.appendChild(el);
+  }
+  function askDeleteGroup(id) {
+    var g = colorGroupById(id); if (!g) return;
+    var n = groupCategoryCount(id);
+    confirmDialog("Delete “" + g.name + "”?",
+      (n ? "<b>" + n + (n === 1 ? " category uses" : " categories use") + "</b> this group and will become unassigned (neutral grey). "
+         : "No categories use this group. ") +
+      "All categories, tasks and historical data stay intact.", "Delete group", function () { deleteColorGroup(id); });
+  }
   // a task name is unique across the catalog (a task belongs to one category), ignoring case and outer spaces
   function taskNameError(name, exceptTask) {
     var others = Object.keys(state.taskCatalog).filter(function (t) { return t !== exceptTask; });
@@ -3410,7 +3608,9 @@
     return hit ? "This task already exists in " + state.taskCatalog[hit] + "." : "";
   }
   document.getElementById("catFab").addEventListener("click", function () {
-    if (route === "category") {
+    if (route === "colorgroups") {
+      openGroupEditor(null, {});
+    } else if (route === "category") {
       var cat = catDetail;
       openNameSheet("Add task", "Task name", "e.g. Email", function (name) { addTaskCatalog(name, cat); },
         { subtitle: cat, validate: function (n) { return taskNameError(n, null); } });
@@ -5398,6 +5598,36 @@
       return s;
     });
   }
+  function newColorGroupId() { return "cg_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  // create (id null) or update a colour group; returns its id
+  function saveColorGroup(id, name, color) {
+    var iso = new Date().toISOString();
+    var gid = id || newColorGroupId();
+    queueMutation(function (s) {
+      var old = s.colorGroups[gid];
+      s.colorGroups = Object.assign({}, s.colorGroups);
+      s.colorGroups[gid] = { name: name.trim(), color: color.toLowerCase(), created: old ? old.created : (id ? "" : iso), at: iso };
+      return s;
+    });
+    return gid;
+  }
+  // deleting a group unassigns its categories (they fall back to neutral grey); nothing else is touched
+  function deleteColorGroup(id) {
+    var iso = new Date().toISOString();
+    queueMutation(function (s) {
+      s.colorGroups = Object.assign({}, s.colorGroups); delete s.colorGroups[id];
+      s.deletedColorGroups = Object.assign({}, s.deletedColorGroups); s.deletedColorGroups[id] = iso;
+      Object.keys(s.catGroups).forEach(function (c) {
+        if (s.catGroups[c] !== id) return;
+        setTombstoned(s, "catGroups", "deletedCatGroups", "catGroupRevivals", c, undefined);
+        s.catGroupUpdatedAt = Object.assign({}, s.catGroupUpdatedAt); s.catGroupUpdatedAt[c] = iso;
+      });
+      return s;
+    });
+  }
+  function groupCategoryCount(id) {
+    return manageableCategories().filter(function (c) { return state.catGroups[c] === id; }).length;
+  }
   function setGoalKind(category, kind) {
     queueMutation(function (s) {
       setTombstoned(s, "goalKinds", "deletedGoalKinds", "goalKindRevivals", category, kind === "limit" ? "limit" : undefined);
@@ -6549,6 +6779,16 @@
   // ---------- categories page ----------
   var tasklibList = document.getElementById("tasklibList");
   tasklibList.addEventListener("click", function (ev) {
+    var gRow = ev.target.closest("[data-edit-group]");
+    if (gRow) {
+      var gid = gRow.dataset.editGroup;
+      if (ev.target.closest(".group-more")) { toggleCatMenu(ev.target.closest(".group-more")); return; }
+      var gAct = ev.target.closest("[data-act]");
+      closeCatMenus();
+      if (gAct && gAct.dataset.act === "delete-group") askDeleteGroup(gid);
+      else openGroupEditor(gid, {});
+      return;
+    }
     var openRow = ev.target.closest("[data-open-cat]");
     if (openRow) { location.hash = "#category/" + encodeURIComponent(openRow.dataset.openCat); return; }
     var rmBtn = ev.target.closest('[data-act="remove-task"]');
@@ -6617,6 +6857,8 @@
         var shown = findCaseInsensitive(state.categories, catDetail) || catDetail;
         location.replace("#category/" + encodeURIComponent(shown));
       });
+    } else if (act.dataset.act === "manage-groups") {
+      cgReturn = "#categories"; goToColorGroups();
     } else if (act.dataset.act === "group-cat") {
       openGroupPicker(oldName);
     } else if (act.dataset.act === "delete-cat") {
@@ -6625,7 +6867,8 @@
   });
   tasklibList.addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter") return;
-    var row = ev.target.closest && ev.target.closest("[data-open-cat]");
+    var row = ev.target.closest && ev.target.closest("[data-open-cat], [data-edit-group]");
+    if (row && ev.target === row && row.dataset.editGroup) { ev.preventDefault(); openGroupEditor(row.dataset.editGroup, {}); return; }
     if (row && ev.target === row) { ev.preventDefault(); location.hash = "#category/" + encodeURIComponent(row.dataset.openCat); return; }
   });
 
