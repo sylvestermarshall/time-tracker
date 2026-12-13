@@ -544,7 +544,7 @@
   .ov-row-nums { font-family: "JetBrains Mono", monospace; font-size: 0.9rem; color: var(--ink); flex-shrink: 0; white-space: nowrap; }
   .ov-target { font-size: 0.78em; color: var(--ink-faint); }
   .ov-track { position: relative; height: 0.35rem; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
-  .ov-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; min-width: 2px; }
+  .ov-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; }
   .ov-goal-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: 0.6; }
   .ov-status { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; margin-top: 0.28rem; color: var(--ink-faint); }
   .ov-status .good { color: var(--good); font-weight: 700; }
@@ -4207,9 +4207,9 @@
     var cur = overviewShowScheduled ? sched : logged;
     var mins = function (m, c) { return Math.round((m.byCat[c] || 0) / 60000); };
 
-    // the same categories in both views: every one with logged or scheduled time or a goal
+    // the same categories in both views: every one with logged or scheduled time
     var catNames = state.categories.filter(function (c) {
-      return mins(logged, c) > 0 || mins(sched, c) > 0 || state.goals[c] > 0;
+      return mins(logged, c) > 0 || mins(sched, c) > 0;
     });
     if (logged.byCat["—"] || sched.byCat["—"]) catNames.push("—");
     // the order is set from the Logged view when the page opens or the day changes,
@@ -4234,11 +4234,12 @@
       return;
     }
 
-    // bars show time only: goals and limits play no part in their length
-    var scale = Math.max.apply(null, [1].concat(items.map(function (x) { return x.spent; })));
+    // one scale for both views: the longest category time, logged or scheduled, for this day.
+    // Goals and limits play no part, and switching views never changes it.
+    var scale = Math.max.apply(null, [1].concat(catNames.map(function (c) { return Math.max(mins(logged, c), mins(sched, c)); })));
     var list = items.map(function (x) {
       var barColor = x.uncat ? "var(--ink-faint)" : catColor(x.cat);
-      var pctSpent = Math.max(x.spent > 0 ? 3 : 0, Math.min(100, x.spent / scale * 100));
+      var pctSpent = x.spent / scale * 100;
       var nums = fmtMins(x.spent) +
         (x.goal ? ' <span class="ov-target">/ ' + fmtMins(x.goal) + (x.kind === "limit" ? " limit" : " goal") + "</span>" : "");
       return '<div class="ov-row" data-cat="' + escapeHtml(x.cat) + '">' +
