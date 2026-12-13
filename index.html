@@ -572,13 +572,30 @@
   #tasklibList .task-head-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.2rem 0.2rem 0.5rem; }
   #tasklibList .task-head .ov-section-label { margin: 0; }
   #tasklibList .task-head-row > .ov-section-label { flex: 1 1 auto; }
-  #tasklibList .task-head-sug { display: inline-flex; align-items: center; gap: 0.3rem; flex: 0 0 auto; }
-  /* the spacer is as wide as the ⋯ button, so "Suggestions" ends where the switches end */
+  #tasklibList .task-head-dur .ov-section-label { text-align: right; }
+  /* column headings: TASKS on the left, DURATION (with its ⓘ) over the duration column, a spacer as wide as the ⋯ button */
+  #tasklibList .task-head-dur { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.15rem; flex: 0 0 5.2rem; }
   #tasklibList .task-head-gap { width: 2.2rem; flex: 0 0 auto; }
-  #tasklibList .task-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.2rem 0.55rem 0.2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #tasklibList .task-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0.2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
   #tasklibList .task-row:active { background: var(--accent-soft); }
   #tasklibList .task-name { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; padding: 0.4rem 0; }
-  #tasklibList .task-row .switch, #tasklibList .task-row .sb-more-wrap { flex: 0 0 auto; }
+  #tasklibList .task-row .sb-more-wrap { flex: 0 0 auto; }
+  /* inline duration: bright = your default, muted ~4m = history, muted — = nothing yet */
+  #tasklibList input.task-dur, .te-dur input.task-dur {
+    width: 5.2rem; flex: 0 0 5.2rem; text-align: right; font-family: "JetBrains Mono", monospace; font-size: 0.9rem;
+    font-weight: 600; padding: 0.4rem 0.45rem; background: transparent; border: 1px solid transparent; color: var(--ink);
+  }
+  #tasklibList input.task-dur:focus { background: var(--field); }
+  input.task-dur::placeholder { color: var(--ink-faint); -webkit-text-fill-color: var(--ink-faint); opacity: 0.7; font-weight: 400; }
+  /* task editor */
+  .te-field select { width: 100%; font: inherit; font-size: 0.95rem; background: var(--field); color: var(--ink); border: 1px solid var(--field); border-radius: var(--radius-control); padding: 0.6rem 0.75rem; }
+  .te-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1rem 0; }
+  .te-switch small { display: block; color: var(--ink-faint); font-size: 0.78rem; margin-top: 0.1rem; }
+  .te-stats-label { margin: 1.2rem 0 0.6rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); border-top: 1px solid var(--line); padding-top: 1rem; }
+  .te-stats { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 0.5rem; }
+  .te-stat-v { font-family: "JetBrains Mono", monospace; font-size: 1.1rem; font-weight: 700; }
+  .te-stat-l { font-size: 0.75rem; color: var(--ink-faint); margin-top: 0.15rem; }
+  .te-field input.task-dur { width: 100%; flex: none; text-align: left; border: 1px solid var(--field); background: var(--field); font-size: 0.95rem; padding: 0.6rem 0.75rem; }
   #tasklibList .cat-name { display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow-wrap: anywhere; }
   .cat-sq { width: 0.8rem; height: 0.8rem; border-radius: 3px; flex: 0 0 auto; }
   #tasklibList .goal-section + .goal-section { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1.2rem; }
@@ -1186,7 +1203,7 @@
   var syncMode = "init";
   var viewDate = todayKey();
   var route = "home";              // home · day · overview · goals · categories · menu · compare
-  var goalsView = "categories";    // within the goals route: "categories" or "tasks"
+  var goalsView = "categories";
   // compare route's own two dates + up to 3 categories — independent of the
   // shared viewDate/#daynav, since this page needs two dates at once.
   // A is always "the date you're comparing" (you pick it, starts blank) and
@@ -2456,7 +2473,8 @@
     if (h === "goals") {
       route = "goals"; goalsView = "categories";
     } else if (h === "tasks") {
-      route = "goals"; goalsView = "tasks";
+      // the old Tasks page lives inside each category now
+      route = "categories"; location.replace("#categories");
     } else if (h === "categories") {
       route = "categories";
     } else if (h.indexOf("category/") === 0) {
@@ -2554,7 +2572,6 @@
   }
     function goToOverview(dayK) { location.hash = "#overview/" + (dayK || todayKey()); }
   function goToGoals() { location.hash = "#goals"; }
-  function goToTasks() { location.hash = "#tasks"; }
   function goToCategories() { location.hash = "#categories"; }
   var catDetail = "", catListScroll = 0;
   function goToMenu() { location.hash = "#menu"; }
@@ -2722,10 +2739,8 @@
   }
 
   function renderGoals() {
-    // two separate pages: Goals (category budgets) and Tasks (typical duration)
-    document.getElementById("pageTitle").textContent = goalsView === "tasks" ? "Tasks" : "Daily goals";
-    var list = document.getElementById("goalsList");
-    list.innerHTML = goalsView === "tasks" ? taskGoalsHtml() : categoryGoalsHtml();
+    document.getElementById("pageTitle").textContent = "Daily goals";
+    document.getElementById("goalsList").innerHTML = categoryGoalsHtml();
   }
 
   function categoryGoalsHtml() {
@@ -2758,63 +2773,33 @@
       section("limit", "↓ Spend less", "Caps to stay under — less time here is a win.", limit);
   }
 
-  function taskGoalsHtml() {
-    // only the tasks you've set up under a category (Menu → Categories),
-    // not every task name that ever appeared in a log
-    var dur = entryDurations();
-    var stats = {};
+  // per category+task usage from the log: times logged, total ms, and how many uses had a known length
+  function taskStatsMap() {
+    var dur = entryDurations(), stats = {};
     state.entries.forEach(function (e) {
       if (e.stop || !e.task) return;
       var k = taskKey(e.category || "", e.task);
-      var t = stats[k] || (stats[k] = { count: 0, ms: 0 });
+      var t = stats[k] || (stats[k] = { count: 0, ms: 0, timed: 0 });
       t.count++; t.ms += dur[e.id] || 0;
-      if (dur[e.id] > 0) t.timed = (t.timed || 0) + 1; // uses with a known length
+      if (dur[e.id] > 0) t.timed++;
     });
-    var byCat = {};
-    Object.keys(state.taskCatalog).forEach(function (tn) {
-      var cat = state.taskCatalog[tn];
-      if (!cat || isDeletedLabel(cat)) return;
-      var bucket = byCat[cat] || (byCat[cat] = {});
-      bucket[tn] = stats[taskKey(cat, tn)] || { count: 0, ms: 0 };
-    });
-    var cats = Object.keys(byCat).sort(function (a, b) { return a.localeCompare(b); });
-    if (!cats.length) return '<p class="goals-empty">No tasks yet — add tasks under a category in Menu → Categories.</p>';
-
-    return '<p class="goals-intro">How long each task normally takes. Set it here and picking that task in the insert form fills its Duration in for you — e.g. <code>15m</code>, <code>1h</code>.</p>' +
-      cats.map(function (cat) {
-        var names = Object.keys(byCat[cat]).sort(function (a, b) {
-          return byCat[cat][b].count - byCat[cat][a].count || a.localeCompare(b);
-        });
-        return '<div class="goal-section">' +
-          '<div class="goal-section-label">' + iconBadgeHtml(cat, true) + escapeHtml(cat) + "</div>" +
-          names.map(function (tn) {
-            var info = byCat[cat][tn];
-            var dd = state.taskDefaultDur[taskKey(cat, tn)] || 0;
-            var mins = Math.round(info.ms / 60000);
-            // average time per use (uses whose length is known): shown as a grey suggestion, never saved on its own
-            var avgMins = info.timed ? Math.round(info.ms / 60000 / info.timed) : 0;
-            return '<div class="goal-row" data-cat="' + escapeHtml(cat) + '" data-task="' + escapeHtml(tn) + '">' +
-              '<span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(tn) + "</span>" +
-                '<span class="task-meta">' + (info.count ? "×" + info.count + (mins ? " · " + fmtMins(mins) : "") : "") + "</span></span>" +
-              '<input type="text" class="goal-input default-dur" inputmode="text" autocomplete="off" placeholder="' + (avgMins ? "~" + escapeHtml(fmtMins(avgMins)) : "—") + '" ' +
-                'title="' + (avgMins ? "Your average so far is " + escapeHtml(fmtMins(avgMins)) + " — type a default to use it (or your own)" : "Default duration — prefills the insert form’s Duration") + '" value="' +
-                (dd ? escapeHtml(fmtMins(dd)) : "") + '">' +
-            "</div>";
-          }).join("") +
-        "</div>";
-      }).join("");
+    return stats;
   }
+  function taskAvgMins(info) { return info && info.timed ? Math.round(info.ms / 60000 / info.timed) : 0; }
 
   // ---------- categories page: task catalog for autofill ----------
   // Categories: a compact list (name, task count, chevron); tapping one opens its own page
   function renderCategories() {
     var box = document.getElementById("tasklibList");
-    var cats = manageableCategories().sort(function (a, b) { return a.localeCompare(b); });
+    var cats = manageableCategories();
     var byCat = {};
     Object.keys(state.taskCatalog).forEach(function (t) {
       var c = state.taskCatalog[t];
       (byCat[c] || (byCat[c] = [])).push(t);
+      // never hide a task whose category is missing from the category list
+      if (c && !isDeletedLabel(c) && cats.indexOf(c) < 0) cats.push(c);
     });
+    cats.sort(function (a, b) { return a.localeCompare(b); });
     var inDetail = route === "category";
     document.getElementById("catFabLabel").textContent = inDetail ? "Add task" : "Add category";
     if (!inDetail) {
@@ -2838,19 +2823,25 @@
     catDetail = c;
     document.getElementById("pageTitle").textContent = c;
     var tasks = (byCat[c] || []).slice().sort(function (a, b) { return a.localeCompare(b); });
+    var stats = taskStatsMap();
     box.innerHTML = '<div class="goal-section" data-cat="' + escapeHtml(c) + '">' +
       (tasks.length
         ? '<div class="task-head"><div class="task-head-row"><span class="ov-section-label">Tasks</span>' +
-            '<span class="task-head-sug"><span class="ov-section-label">Suggestions</span>' +
-            '<button type="button" class="wp-info-btn" aria-label="About suggestions" aria-expanded="false"><i data-lucide="info"></i></button></span>' +
+            '<span class="task-head-dur">' +
+            '<button type="button" class="wp-info-btn" aria-label="About duration" aria-expanded="false"><i data-lucide="info"></i></button>' +
+            '<span class="ov-section-label">Duration</span></span>' +
             '<span class="task-head-gap"></span></div>' +
-          '<div class="wp-info" hidden role="dialog" aria-label="About suggestions">' +
+          '<div class="wp-info" hidden role="dialog" aria-label="About duration">' +
             '<button type="button" class="wp-info-close" aria-label="Close"><i data-lucide="x"></i></button>' +
-            "<p>Turn on suggestions to see this task when typing its name. Selecting it automatically fills in the category.</p></div></div>" +
+            "<p><b>Bright</b> (e.g. 15m): the default duration you set. It fills in the insert form when you pick this task.</p>" +
+            "<p><b>Muted with ~</b> (e.g. ~4m): your average so far, from past logs. Type a duration to use it or your own.</p>" +
+            "<p><b>—</b>: no default and no history yet.</p></div></div>" +
           tasks.map(function (t) {
+            var dd = state.taskDefaultDur[taskKey(c, t)] || 0;
+            var avg = taskAvgMins(stats[taskKey(c, t)]);
             return '<div class="task-row" data-task="' + escapeHtml(t) + '">' +
               '<span class="task-name">' + escapeHtml(t) + "</span>" +
-              '<input type="checkbox" class="switch tasklib-suggest" title="Show in suggestions" aria-label="Show ' + escapeHtml(t) + ' in suggestions"' + (isSuggested(t) ? " checked" : "") + ">" +
+              taskDurInputHtml(dd, avg, t) +
               '<div class="sb-more-wrap"><button type="button" class="dots-btn task-more" aria-label="Options for ' + escapeHtml(t) + '" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>' +
                 '<div class="sb-more-menu cat-menu" role="menu" hidden>' +
                   '<button type="button" role="menuitem" class="sb-more-item" data-act="edit-task">Edit task</button>' +
@@ -2861,6 +2852,100 @@
         : '<div class="goal-section-hint">No tasks defined yet.</div>') +
       "</div>";
   }
+  function taskDurInputHtml(dd, avg, task) {
+    return '<input type="text" class="task-dur" inputmode="text" autocomplete="off" enterkeyhint="done" aria-label="Duration of ' + escapeHtml(task) + '" placeholder="' +
+      (avg ? "~" + escapeHtml(fmtMins(avg)) : "—") + '" value="' + (dd ? escapeHtml(fmtMins(dd)) : "") + '">';
+  }
+
+  // ---------- task editor (full screen on phones, a modal on desktop) ----------
+  function saveTaskEdit(oldTask, oldCat, newTask, newCat, mins, suggestOn) {
+    newTask = newTask.trim();
+    queueMutation(function (s) {
+      var iso = new Date().toISOString();
+      var renamed = newTask !== oldTask;
+      var target = renamed ? (findCaseInsensitive(knownTaskNames(s).filter(function (t) { return t !== oldTask; }), newTask) || newTask) : oldTask;
+      var cat = findCaseInsensitive(s.categories, newCat) || newCat;
+      var oldK = taskKey(oldCat, oldTask), newK = taskKey(cat, target);
+      s.taskCatalog = Object.assign({}, s.taskCatalog);
+      if (renamed) {
+        delete s.taskCatalog[oldTask];
+        s.deletedTaskCatalog = Object.assign({}, s.deletedTaskCatalog);
+        s.deletedTaskCatalog[oldTask] = iso;
+        s.taskCatalogUpdatedAt = Object.assign({}, s.taskCatalogUpdatedAt);
+        delete s.taskCatalogUpdatedAt[oldTask];
+        followChip(s, "tasks", oldTask, target);
+        renameInRoutines(s, "task", oldTask, target);
+      }
+      s.taskCatalog[target] = cat;
+      s.taskCatalogUpdatedAt = Object.assign({}, s.taskCatalogUpdatedAt);
+      s.taskCatalogUpdatedAt[target] = iso;
+      if (s.categories.indexOf(cat) < 0) s.categories = s.categories.concat([cat]);
+      reviveCategory(s, cat);
+      reviveTaskCatalog(s, target);
+      if (oldK !== newK) {
+        // the duration and daily budget are keyed by category + task: carry the budget over
+        var budget = s.taskGoals[oldK];
+        if (budget) {
+          setTombstoned(s, "taskGoals", "deletedTaskGoals", "taskGoalRevivals", oldK, undefined);
+          setTombstoned(s, "taskGoals", "deletedTaskGoals", "taskGoalRevivals", newK, budget);
+        }
+        setTombstoned(s, "taskDefaultDur", "deletedTaskDefaultDur", "taskDefaultDurRevivals", oldK, undefined);
+      }
+      setTombstoned(s, "taskDefaultDur", "deletedTaskDefaultDur", "taskDefaultDurRevivals", newK, mins > 0 ? mins : undefined);
+      if (renamed && s.suggest[oldTask] && s.suggest[oldTask].on) putSuggest(s, oldTask, false);
+      if (renamed || !!(s.suggest[target] && s.suggest[target].on) !== suggestOn) putSuggest(s, target, suggestOn);
+      return s;
+    });
+  }
+  function openTaskEditor(task) {
+    if (sbQuickEl) return;
+    var oldCat = state.taskCatalog[task] || catDetail;
+    var info = taskStatsMap()[taskKey(oldCat, task)];
+    var dd = state.taskDefaultDur[taskKey(oldCat, task)] || 0;
+    var avg = taskAvgMins(info);
+    var cats = manageableCategories().sort(function (a, b) { return a.localeCompare(b); });
+    if (cats.indexOf(oldCat) < 0) cats.push(oldCat);
+    var stat = function (v, l) { return '<div><div class="te-stat-v">' + v + '</div><div class="te-stat-l">' + l + "</div></div>"; };
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><form class="sb-sheet" role="dialog" aria-modal="true" aria-label="Edit task">' +
+      '<div class="sb-sheet-head"><div class="sb-sheet-title">Edit task</div>' +
+        '<button type="button" class="iconbtn te-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+      '<div class="field"><label class="lbl" for="teName">Task name</label>' +
+        '<input type="text" id="teName" autocomplete="off" value="' + escapeHtml(task) + '"></div>' +
+      '<div class="field te-field"><label class="lbl" for="teCat">Category</label><select id="teCat">' +
+        cats.map(function (c) { return '<option value="' + escapeHtml(c) + '"' + (c === oldCat ? " selected" : "") + ">" + escapeHtml(c) + "</option>"; }).join("") +
+      "</select></div>" +
+      '<div class="field te-field"><label class="lbl" for="teDur">Default duration</label>' +
+        '<input type="text" id="teDur" class="task-dur" autocomplete="off" placeholder="' + (avg ? "~" + escapeHtml(fmtMins(avg)) : "—") + '" value="' + (dd ? escapeHtml(fmtMins(dd)) : "") + '"></div>' +
+      '<label class="te-switch"><span>Show in suggestions<small>Appears when typing its name; picking it fills in the category.</small></span>' +
+        '<input type="checkbox" class="switch" id="teSuggest"' + (isSuggested(task) ? " checked" : "") + "></label>" +
+      '<div class="te-stats-label">Usage statistics</div>' +
+      '<div class="te-stats">' +
+        stat(info && info.count ? info.count : "—", "Times logged") +
+        stat(avg ? fmtMins(avg) : "—", "Average duration") +
+        stat(info && info.ms >= 30000 ? fmtMins(Math.round(info.ms / 60000)) : "—", "Total duration") +
+      "</div>" +
+      '<div class="form-actions"><button type="submit" class="btn btn-primary">Save changes</button>' +
+        '<button type="button" class="btn btn-ghost te-close">Close</button></div></form>';
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".te-close") || ev.target.classList.contains("sb-sheet-backdrop")) closeQuickAdd();
+    });
+    el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeQuickAdd(); });
+    el.querySelector("form").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var name = el.querySelector("#teName").value.trim();
+      if (!name) { el.querySelector("#teName").focus(); return; }
+      var cat = el.querySelector("#teCat").value, mins = parseDuration(el.querySelector("#teDur").value);
+      var on = el.querySelector("#teSuggest").checked;
+      closeQuickAdd();
+      saveTaskEdit(task, oldCat, name, cat, mins, on);
+    });
+    document.body.appendChild(el);
+    sbQuickEl = el;
+    syncSheetHistory(true);
+    if (window.lucide) lucide.createIcons();
+  }
 
   // ---------- menu page: hub for pages that moved off the bottom tab bar ----------
   var MENU_ITEMS = [
@@ -2868,7 +2953,6 @@
     { act: "menu-categories", icon: "layout-grid", label: "Categories", go: goToCategories },
     { act: "menu-compare", icon: "git-compare", label: "Compare", go: goToCompare },
     { act: "menu-goals", icon: "target", label: "Goals", go: goToGoals },
-    { act: "menu-tasks", icon: "list-checks", label: "Tasks", go: goToTasks },
     { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
     { act: "menu-chatgpt", icon: "message-square", label: "ChatGPT", go: goToChatgpt },
     { act: "menu-data", icon: "database", label: "Data", go: goToData },
@@ -2923,7 +3007,7 @@
       '<p class="goals-intro">Time Tracker helps you plan your day, log what you actually did, and see where your time goes. It is a web app that works on phone and desktop and syncs between devices.</p>' +
       sec("shapes", "The basics", [
         "A <b>task</b> is something you do (Bath, Email). A <b>category</b> groups tasks (Getting ready, Work). A task saved under a category brings that category along when you pick it.",
-        "A task can have a <b>default duration</b> (Menu → Tasks).",
+        "A task can have a <b>default duration</b> (Menu → Categories → open a category).",
         "A day is a list of tasks with <b>start times</b>. A task lasts until the next one starts.",
         "Planning a task doesn't count it. Ticking it <b>done</b> logs it, and only logged time appears in Overview and reports."
       ]) +
@@ -6432,17 +6516,16 @@
     if (rmBtn) { closeCatMenus(); removeTaskCatalog(rmBtn.closest("[data-task]").dataset.task); return; }
     var editBtn = ev.target.closest('[data-act="edit-task"]');
     var taskRow = ev.target.closest(".task-row");
-    // tapping the name (anywhere on the row except the switch and the menu) edits the task too
-    if (editBtn || (taskRow && !ev.target.closest(".switch, .sb-more-wrap"))) {
+    // tapping the name (anywhere on the row except the duration and the menu) opens the editor too
+    if (editBtn || (taskRow && !ev.target.closest(".task-dur, .sb-more-wrap"))) {
       closeCatMenus();
-      var oldTask = taskRow.dataset.task;
-      askText("Edit task", "Task name", oldTask, function (newTask) { renameTaskCatalog(oldTask, newTask); });
+      openTaskEditor(taskRow.dataset.task);
       return;
     }
     var dots = ev.target.closest(".task-more");
     if (dots) { toggleCatMenu(dots); return; }
   });
-  // the ⓘ next to "Suggestions": same info box as the Day comparison charts
+  // the ⓘ next to "Duration": same info box as the Day comparison charts
   tasklibList.addEventListener("click", function (ev) {
     var ib = ev.target.closest(".wp-info-btn"), ic = ev.target.closest(".wp-info-close");
     if (!ib && !ic) return;
@@ -6453,10 +6536,16 @@
     btn.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) placeInfoBox(head, box, btn);
   });
+  // inline duration: set, change or clear the task's default without opening the editor
   tasklibList.addEventListener("change", function (ev) {
-    if (!ev.target.classList.contains("tasklib-suggest")) return;
-    var task = ev.target.closest("[data-task]").dataset.task, on = ev.target.checked;
-    queueMutation(function (s) { putSuggest(s, task, on); return s; });
+    if (!ev.target.classList.contains("task-dur")) return;
+    var task = ev.target.closest("[data-task]").dataset.task;
+    var mins = parseDuration(ev.target.value);
+    ev.target.value = mins ? fmtMins(mins) : "";
+    setTaskDefaultDur(state.taskCatalog[task] || catDetail, task, mins);
+  });
+  tasklibList.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" && ev.target.classList.contains("task-dur")) ev.target.blur();
   });
   // three-dot menus: one open at a time, kept inside the screen, closed by an outside tap or Escape
   function closeCatMenus() {
