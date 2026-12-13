@@ -166,6 +166,9 @@
     border: 1px solid var(--line); border-radius: var(--radius-pill);
     padding: 0.38rem 0.8rem; cursor: pointer; white-space: nowrap;
   }
+  .chip-dot { display: inline-block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; pointer-events: none; }
+  .sbq-chips .chip.has-dot { display: inline-flex; align-items: center; padding-left: 0.7rem; }
+  .sbq-chips .chip.active .chip-dot { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85); }
   .chip:active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
   /* ---------- day navigation ---------- */
@@ -1394,8 +1397,25 @@
   function colorGroupById(id) { colorGroups(); return cgCache.byId[id] || null; }
   function categoryGroup(cat) { return colorGroupById(state.catGroups[cat]); }
   function categoryGroupColor(cat) { var g = categoryGroup(cat); return g ? g.color : NO_GROUP_COLOR; }
-  // a task takes the colour of the category it's saved under
-  function taskGroupColor(task) { return categoryGroupColor(state.taskCatalog[task] || ""); }
+  // a task takes the colour of the category it's saved under (or, if it isn't saved anywhere, the one it was last logged under)
+  function taskGroupColor(task) {
+    var cat = state.taskCatalog[task];
+    if (!cat) {
+      for (var i = state.entries.length - 1; i >= 0; i--) {
+        if (state.entries[i].task === task && state.entries[i].category) { cat = state.entries[i].category; break; }
+      }
+    }
+    return categoryGroupColor(cat || "");
+  }
+  function chipDotColor(kind, name) { return kind === "tasks" ? taskGroupColor(name) : categoryGroupColor(name); }
+  // keep the dots in an open Quick add in step with colour group / assignment changes
+  function refreshChipDots() {
+    if (!sbQuickEl) return;
+    sbQuickEl.querySelectorAll(".sbq-chips .chip[data-name]").forEach(function (c) {
+      var dot = c.querySelector(".chip-dot");
+      if (dot) dot.style.background = chipDotColor(c.parentNode.dataset.kind, c.dataset.name);
+    });
+  }
   // every category/task colour in the app comes from the category's colour group (neutral grey when it has none)
   function catColor(name) { return categoryGroupColor(name); }
   // black or white text, whichever reads better on the given hex background
@@ -2684,6 +2704,7 @@
   function render() {
     renderInner();
     updateTabbar();
+    refreshChipDots();
     if (window.lucide) lucide.createIcons();
   }
   function renderInner() {
@@ -4311,9 +4332,13 @@
     if (sbQuickEl) return;
     var sug = newTaskTimeSuggestion();
     var picked = "", pickedCat = "", agoN = 0;
-    var chipHtml = function (n) { return '<button type="button" class="chip" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + "</button>"; };
+    // a small dot in the colour group's colour comes before the name; purely visual (no pointer events)
+    var chipHtml = function (n, kind) {
+      return '<button type="button" class="chip has-dot" data-name="' + escapeHtml(n) + '"><span class="chip-dot" aria-hidden="true" style="background:' +
+        chipDotColor(kind, n) + '"></span>' + escapeHtml(n) + "</button>";
+    };
     var group = function (kind) {
-      return '<div class="sbq-chips" data-kind="' + kind + '">' + chipNames(kind).map(chipHtml).join("") +
+      return '<div class="sbq-chips" data-kind="' + kind + '">' + chipNames(kind).map(function (n) { return chipHtml(n, kind); }).join("") +
         '<button type="button" class="chip sbq-add"><i data-lucide="plus"></i>Add</button></div>';
     };
     var el = document.createElement("div");
@@ -4391,7 +4416,7 @@
         var name = findCaseInsensitive(kind === "tasks" ? allTaskNames() : manageableCategories(), v) || v;
         if (kind === "categories") addCategoryOnly(name);
         addChip(kind, name);
-        btn.insertAdjacentHTML("beforebegin", chipHtml(name));
+        btn.insertAdjacentHTML("beforebegin", chipHtml(name, kind));
       });
     }
     // long-press a chip: an x appears to delete it, and it can be dragged to
