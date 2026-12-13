@@ -254,6 +254,7 @@
   /* ---------- menu page ---------- */
   .menu-row { cursor: pointer; }
   .set-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; cursor: pointer; }
+  .set-head { margin: 1.4rem 0 0.2rem; }
   .set-text small { display: block; margin-top: 0.15rem; color: var(--ink-faint); }
   .switch {
     appearance: none; -webkit-appearance: none; flex: 0 0 auto; position: relative; width: 2.8rem; height: 1.6rem; margin: 0;
@@ -971,6 +972,9 @@
       <span class="set-text">Task done sound<small>The chime when you tick a task. Applies to this device.</small></span>
       <input type="checkbox" class="switch" id="setSound">
     </label>
+    <div class="ov-section-label set-head">Day comparison charts</div>
+    <p class="goals-intro">Switch on the categories you want a chart for under Overview. Switch one off to remove its chart.</p>
+    <div id="setPulseList"></div>
   </div>
 
   <!-- HELP: user manual -->
@@ -1326,6 +1330,8 @@
       aside: {},
       // order of the charts under Overview > Day comparison: {order: [category names], at}
       pulseOrder: { order: [], at: "" },
+      // which categories get a Day comparison chart: name -> {on, at}. No entry = the default (Work, Upskilling, Venture, Career on)
+      pulseCats: {},
       // saved routines: id -> {name, tasks: [{task, category, mins}], o, at, gone}.
       // mins 0 = use the task's default duration. Newest change per routine wins
       routines: {},
@@ -1638,6 +1644,11 @@
         o: +a.o || 0, at: String(a.at || ""), gone: !!a.gone, day: String(a.day || "") };
     });
 
+    var pulseCats = {};
+    Object.keys(raw.pulseCats && typeof raw.pulseCats === "object" ? raw.pulseCats : {}).forEach(function (k) {
+      var v = raw.pulseCats[k];
+      if (k && v) pulseCats[k] = { on: !!v.on, at: String(v.at || "") };
+    });
     var po = raw.pulseOrder && typeof raw.pulseOrder === "object" ? raw.pulseOrder : {};
     var pulseOrder = { order: (Array.isArray(po.order) ? po.order : []).filter(function (n) { return typeof n === "string"; }), at: String(po.at || "") };
 
@@ -1656,7 +1667,7 @@
       entries: entries, categories: Object.keys(catSet).sort(),
       goals: goals, goalKinds: goalKinds, taskGoals: taskGoals, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips, routines: routines, suggest: suggest, aside: aside, pulseOrder: pulseOrder,
+      chips: chips, routines: routines, suggest: suggest, aside: aside, pulseOrder: pulseOrder, pulseCats: pulseCats,
       deletedIds: deletedIds,
       deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
@@ -1715,6 +1726,8 @@
     var routines = Object.assign({}, a.routines);
     Object.keys(b.routines || {}).forEach(function (k) { if (!routines[k] || b.routines[k].at > routines[k].at) routines[k] = b.routines[k]; });
     var pulseOrder = (b.pulseOrder && b.pulseOrder.at > ((a.pulseOrder && a.pulseOrder.at) || "")) ? b.pulseOrder : (a.pulseOrder || { order: [], at: "" });
+    var pulseCats = Object.assign({}, a.pulseCats);
+    Object.keys(b.pulseCats || {}).forEach(function (k) { if (!pulseCats[k] || b.pulseCats[k].at > pulseCats[k].at) pulseCats[k] = b.pulseCats[k]; });
     var aside = Object.assign({}, a.aside);
     Object.keys(b.aside || {}).forEach(function (k) { if (!aside[k] || b.aside[k].at > aside[k].at) aside[k] = b.aside[k]; });
     var suggest = Object.assign({}, a.suggest);
@@ -1751,7 +1764,7 @@
       taskDefaultDur: Object.assign({}, a.taskDefaultDur, b.taskDefaultDur),
       taskCatalog: mergeTaskCatalog(a.taskCatalog, b.taskCatalog, a.taskCatalogUpdatedAt, b.taskCatalogUpdatedAt),
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips, suggest: suggest, aside: aside, pulseOrder: pulseOrder,
+      chips: chips, suggest: suggest, aside: aside, pulseOrder: pulseOrder, pulseCats: pulseCats,
       deletedIds: deletedIds, deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
@@ -2227,10 +2240,32 @@
   // the four pulse cards for the Overview page — always about today so far,
   // whichever day the page is showing
   // the chart order saved from Arrange; charts missing from it keep their default place at the end
+  // categories that can have a chart: the defaults plus every category; one has a chart
+  // when switched on in Settings (no choice made = on only for the defaults)
+  function pulseCatNames() {
+    var out = [];
+    PULSE_CATS.concat(state.categories || []).forEach(function (n) {
+      if (!out.some(function (m) { return m.toLowerCase() === n.toLowerCase(); })) out.push(n);
+    });
+    return out;
+  }
+  function pulseEnabled(name) {
+    var e = (state.pulseCats || {})[name];
+    if (e) return e.on;
+    return PULSE_CATS.some(function (n) { return n.toLowerCase() === name.toLowerCase(); });
+  }
   function pulseOrderList() {
     var saved = (state.pulseOrder && state.pulseOrder.order) || [];
-    return saved.filter(function (n) { return PULSE_CATS.indexOf(n) >= 0; })
-      .concat(PULSE_CATS.filter(function (n) { return saved.indexOf(n) < 0; }));
+    var on = pulseCatNames().filter(pulseEnabled);
+    return saved.filter(function (n) { return on.indexOf(n) >= 0; })
+      .concat(on.filter(function (n) { return saved.indexOf(n) < 0; }));
+  }
+  function setPulseCat(name, on) {
+    queueMutation(function (s) {
+      s.pulseCats = Object.assign({}, s.pulseCats);
+      s.pulseCats[name] = { on: !!on, at: new Date().toISOString() };
+      return s;
+    });
   }
   function savePulseOrder(order) {
     queueMutation(function (s) { s.pulseOrder = { order: order, at: new Date().toISOString() }; return s; });
@@ -2469,6 +2504,10 @@
     if (route === "settings") {
       document.getElementById("pageTitle").textContent = "Settings";
       document.getElementById("setSound").checked = soundOn();
+      document.getElementById("setPulseList").innerHTML = pulseCatNames().map(function (n) {
+        return '<label class="goal-row set-row"><span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(n) + '</span></span>' +
+          '<input type="checkbox" class="switch set-pulse" data-cat="' + escapeHtml(n) + '"' + (pulseEnabled(n) ? " checked" : "") + ' aria-label="Chart for ' + escapeHtml(n) + '"></label>';
+      }).join("");
       return;
     }
     if (route === "data") { document.getElementById("pageTitle").textContent = "Data"; return; }
@@ -2819,7 +2858,7 @@
       sec("bar-chart-2", "Overview", [
         "How much time each category took on a day, with your goals alongside.",
         "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
-        "<b>Day comparison</b> shows a chart for Work, Upskilling, Venture and Career, but only for the ones you have spent time on today, comparing today with your last logged day and recent average. The ⋯ next to its heading has <b>Arrange</b>: drag the charts up or down to set their order.",
+        "<b>Day comparison</b> shows a chart for Work, Upskilling, Venture and Career, but only for the ones you have spent time on today, comparing today with your last logged day and recent average. The ⋯ next to its heading has <b>Arrange</b>: drag the charts up or down to set their order. In Menu → Settings you can switch a chart on or off for any category.",
         "<b>Copy report</b> and <b>Download CSV</b> export the day."
       ]) +
       sec("brain", "ABC", [
@@ -4587,6 +4626,10 @@
   document.getElementById("setSound").addEventListener("change", function () {
     try { localStorage.setItem(SOUND_KEY, this.checked ? "on" : "off"); } catch (e) {}
     if (this.checked) playDoneChime();
+  });
+  document.getElementById("setPulseList").addEventListener("change", function (ev) {
+    var el = ev.target;
+    if (el.classList && el.classList.contains("set-pulse")) setPulseCat(el.dataset.cat, el.checked);
   });
   function playDoneChime() {
     if (!soundOn()) return;
