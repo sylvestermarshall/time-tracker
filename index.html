@@ -954,6 +954,7 @@
 
   <!-- CATEGORIES: define tasks under each category, for autofill on the log form -->
   <div id="categoriesPage" hidden>
+    <button type="button" class="sb-fab" id="catFab"><i data-lucide="plus"></i>Add category</button>
     <div id="tasklibList"></div>
   </div>
 
@@ -2761,14 +2762,10 @@
       (byCat[c] || (byCat[c] = [])).push(t);
     });
 
-    var html = '<div class="field">' +
-        '<label class="lbl" for="newCatInput">Add a category</label>' +
-        '<div class="row"><input type="text" id="newCatInput" placeholder="e.g. Work">' +
-          '<button type="button" class="btn btn-ghost btn-small" id="addCatBtn">Add</button></div>' +
-      "</div>";
+    var html = "";
 
     if (!cats.length) {
-      html += '<p class="goals-empty">No categories yet — add one above, or log an entry with a category.</p>';
+      html += '<p class="goals-empty">No categories yet. Tap Add category, or log an entry with a category.</p>';
     } else {
       html += cats.map(function (c) {
         var tasks = (byCat[c] || []).slice().sort(function (a, b) { return a.localeCompare(b); });
@@ -2922,7 +2919,7 @@
       sec("menu", "Menu", [
         "<b>Routines</b> — build and edit routines.",
         "<b>Settings</b> — turn the task-done sound on or off, separately on each device.",
-        "<b>Categories</b> — define the tasks under each category. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off). Pick a suggestion and its category fills in automatically; you can still edit it.",
+        "<b>Categories</b> — tap <b>Add category</b> to create one (type the name and press Enter or Add), then define the tasks under each category. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off). Pick a suggestion and its category fills in automatically; you can still edit it.",
         "<b>Compare</b> — compare two dates across up to 3 categories, hour by hour.",
         "<b>Goals</b> — a daily time goal for each category.",
         "<b>Tasks</b> — default duration and optional daily budget for each task.",
@@ -3201,6 +3198,37 @@
       return s;
     });
   }
+  // Categories page: the floating "Add category" button opens a full-screen sheet with one field
+  function openCategorySheet() {
+    if (sbQuickEl) return;
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet">' +
+      '<div class="sb-sheet-head"><div class="sb-sheet-title">Add category</div>' +
+        '<button type="button" class="iconbtn sbc-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+      '<div class="field"><label class="lbl" for="sbcName">Category name</label>' +
+        '<input type="text" id="sbcName" placeholder="e.g. Work" autocomplete="off" enterkeyhint="done"></div>' +
+      '<div class="form-actions"><button type="button" class="btn btn-primary sbc-add"><i data-lucide="plus"></i>Add</button></div></div>';
+    var input = el.querySelector("#sbcName");
+    var submit = function () {
+      var name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      closeQuickAdd();
+      addCategoryOnly(name);
+    };
+    input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".sbc-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
+      if (ev.target.closest(".sbc-add")) submit();
+    });
+    document.body.appendChild(el);
+    sbQuickEl = el;
+    syncSheetHistory(true);
+    if (window.lucide) lucide.createIcons();
+    input.focus();
+  }
+  document.getElementById("catFab").addEventListener("click", openCategorySheet);
+
   // pick a routine, then type its start time
   function openRoutineSheet() {
     if (sbQuickEl) return;
@@ -6325,10 +6353,6 @@
   // ---------- categories page ----------
   var tasklibList = document.getElementById("tasklibList");
   tasklibList.addEventListener("click", function (ev) {
-    if (ev.target.id === "addCatBtn") {
-      addCategoryOnly(document.getElementById("newCatInput").value);
-      return;
-    }
     var addBtn = ev.target.closest('[data-act="add-task"]');
     if (addBtn) {
       var sec = addBtn.closest(".goal-section");
@@ -6362,7 +6386,6 @@
   });
   tasklibList.addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter") return;
-    if (ev.target.id === "newCatInput") { ev.preventDefault(); addCategoryOnly(ev.target.value); return; }
     if (ev.target.classList.contains("tasklib-new-task")) {
       ev.preventDefault();
       addTaskCatalog(ev.target.value, ev.target.closest(".goal-section").dataset.cat);
