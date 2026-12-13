@@ -548,8 +548,7 @@
   .ov-row-nums.has-target .ov-dur { min-width: 7ch; }
   #overviewBody .ov-track { height: calc(0.35rem + 2px); }
   #overviewBody .ov-row-name { font-weight: 500; }
-  /* dotted line across the empty space, from the name to the time */
-  .ov-leader { flex: 1 1 auto; min-width: 12px; margin: 0 8px 0 10px; border-bottom: 1px dotted var(--ink-faint); opacity: 0.5; position: relative; top: -0.3em; }
+  /* dotted line only in the gap between a goal / limit and the time */
   .ov-row-nums.has-target { gap: 0; }
   .ov-row-nums.has-target .ov-target { margin-right: 6px; }
   .ov-row-nums.has-target .ov-dur { display: flex; align-items: baseline; }
@@ -4257,7 +4256,6 @@
       return '<div class="ov-row" data-cat="' + escapeHtml(x.cat) + '">' +
         '<div class="ov-row-head">' +
           '<span class="ov-row-name">' + escapeHtml(x.cat) + "</span>" +
-          '<span class="ov-leader"></span>' +
           '<span class="ov-row-nums' + (x.goal ? " has-target" : "") + '">' + nums + "</span>" +
         "</div>" +
         '<div class="ov-track"><span class="ov-fill" style="width:' + pctSpent + "%;background:" + barColor + '"></span></div>' +
