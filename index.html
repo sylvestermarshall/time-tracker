@@ -545,6 +545,13 @@
     font-size: 1rem; font-weight: 500; text-transform: none; letter-spacing: normal;
     margin: 0 0 0.7rem;
   }
+  #tasklibList .cat-row { display: flex; align-items: center; gap: 0.8rem; padding: 0.95rem 0.2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+  #tasklibList .cat-row:first-child { border-top: 1px solid var(--line); }
+  #tasklibList .cat-row .cat-name { flex: 1; font-weight: 500; }
+  #tasklibList .cat-row .cat-count { color: var(--ink-faint); font-size: 0.9rem; white-space: nowrap; }
+  #tasklibList .cat-row > svg { width: 1.1rem; height: 1.1rem; color: var(--ink-faint); flex: 0 0 auto; }
+  #tasklibList .cat-row:active { background: var(--accent-soft); }
+  .cat-actions { display: flex; gap: 0.4rem; margin-bottom: 0.9rem; }
   #tasklibList .cat-name { display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow-wrap: anywhere; }
   .cat-sq { width: 0.8rem; height: 0.8rem; border-radius: 3px; flex: 0 0 auto; }
   #tasklibList .goal-section + .goal-section { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1.2rem; }
@@ -2416,6 +2423,9 @@
       route = "goals"; goalsView = "tasks";
     } else if (h === "categories") {
       route = "categories";
+    } else if (h.indexOf("category/") === 0) {
+      route = "category";
+      try { catDetail = decodeURIComponent(h.slice(9)); } catch (e) { catDetail = h.slice(9); }
     } else if (h === "menu") {
       route = "menu";
     } else if (h === "routines") {
@@ -2463,7 +2473,7 @@
     }
     if (route === "overview" && prevRoute !== "overview") overviewOrder = null;
     var isHome = route === "schedulebeta" && !h, isGoals = route === "goals", isOverview = route === "overview";
-    var isCategories = route === "categories", isMenu = route === "menu", isCompare = route === "compare";
+    var isCategories = route === "categories" || route === "category", isMenu = route === "menu", isCompare = route === "compare";
     var isCompareDetail = route === "compareDetail";
     var isHelp = route === "help";
     var isRoutines = route === "routines";
@@ -2505,6 +2515,7 @@
   function goToGoals() { location.hash = "#goals"; }
   function goToTasks() { location.hash = "#tasks"; }
   function goToCategories() { location.hash = "#categories"; }
+  var catDetail = "";
   function goToMenu() { location.hash = "#menu"; }
   function goToData() { location.hash = "#data"; }
   function goToHelp() { location.hash = "#help"; }
@@ -2528,6 +2539,7 @@
   function goHome() {
     // Arrange belongs to Overview
     if (route === "arrange" || route === "pulsecats") { goToOverview(viewDate); return; }
+    if (route === "category") { goToCategories(); return; }
     // the detail page's back-chevron returns to Compare, not all the way
     // home — it's a drill-down from there, not its own top-level page
     if (route === "compareDetail") { goToCompare(); return; }
@@ -2544,7 +2556,7 @@
   function renderInner() {
     if (route === "goals") { renderGoals(); return; }
     if (route === "overview") { renderHeads(); renderOverview(); return; }
-    if (route === "categories") { renderCategories(); return; }
+    if (route === "categories" || route === "category") { renderCategories(); return; }
     if (route === "menu") { renderMenu(); return; }
     if (route === "routines") { renderRoutines(); return; }
     if (route === "help") { renderHelpPage(); return; }
@@ -2753,8 +2765,8 @@
   }
 
   // ---------- categories page: task catalog for autofill ----------
+  // Categories: a compact list (name, task count, chevron); tapping one opens its own page
   function renderCategories() {
-    document.getElementById("pageTitle").textContent = "Categories";
     var box = document.getElementById("tasklibList");
     var cats = manageableCategories().sort(function (a, b) { return a.localeCompare(b); });
     var byCat = {};
@@ -2762,40 +2774,48 @@
       var c = state.taskCatalog[t];
       (byCat[c] || (byCat[c] = [])).push(t);
     });
-
-    var html = "";
-
-    if (!cats.length) {
-      html += '<p class="goals-empty">No categories yet. Tap Add category, or log an entry with a category.</p>';
-    } else {
-      html += cats.map(function (c) {
-        var tasks = (byCat[c] || []).slice().sort(function (a, b) { return a.localeCompare(b); });
-        return '<div class="goal-section" data-cat="' + escapeHtml(c) + '">' +
-          '<div class="goal-section-label" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">' +
-            '<span class="cat-name"><span class="cat-sq" style="background:' + catColor(c) + '"></span>' + escapeHtml(c) + "</span>" +
-            '<span style="display:flex;gap:0.4rem;flex-shrink:0;">' +
-              '<button type="button" class="btn btn-ghost btn-small" data-act="rename-cat">Rename</button>' +
-              '<button type="button" class="btn btn-ghost btn-small" data-act="delete-cat">Delete</button>' +
-            "</span>" +
-          "</div>" +
-          (tasks.length
-            ? tasks.map(function (t) {
-                return '<div class="goal-row" data-task="' + escapeHtml(t) + '">' +
-                  '<span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(t) + "</span></span>" +
-                  '<input type="checkbox" class="switch tasklib-suggest" title="Show in suggestions" aria-label="Show ' + escapeHtml(t) + ' in suggestions"' + (isSuggested(t) ? " checked" : "") + ">" +
-                  '<button type="button" class="btn btn-ghost btn-small" data-act="edit-task">Edit</button>' +
-                  '<button type="button" class="btn btn-ghost btn-small" data-act="remove-task">Remove</button>' +
-                "</div>";
-              }).join("")
-            : '<div class="goal-section-hint">No tasks defined yet.</div>') +
-          '<div class="row" style="margin-top:0.5rem;">' +
-            '<input type="text" class="tasklib-new-task" placeholder="Add a task under ' + escapeHtml(c) + '">' +
-            '<button type="button" class="btn btn-ghost btn-small" data-act="add-task">Add</button>' +
-          "</div>" +
-        "</div>";
+    var inDetail = route === "category";
+    document.getElementById("catFab").style.display = inDetail ? "none" : "";
+    if (!inDetail) {
+      document.getElementById("pageTitle").textContent = "Categories";
+      if (!cats.length) {
+        box.innerHTML = '<p class="goals-empty">No categories yet. Tap Add category, or log an entry with a category.</p>';
+        return;
+      }
+      box.innerHTML = cats.map(function (c) {
+        var n = (byCat[c] || []).length;
+        return '<div class="cat-row" role="button" tabindex="0" data-open-cat="' + escapeHtml(c) + '">' +
+          '<span class="cat-name"><span class="cat-sq" style="background:' + catColor(c) + '"></span>' + escapeHtml(c) + "</span>" +
+          '<span class="cat-count">' + n + (n === 1 ? " task" : " tasks") + "</span>" +
+          '<i data-lucide="chevron-right"></i></div>';
       }).join("");
+      return;
     }
-    box.innerHTML = html;
+    // one category's page: its settings (rename / delete) and tasks
+    var c = findCaseInsensitive(cats, catDetail);
+    if (!c) { location.replace("#categories"); return; }
+    catDetail = c;
+    document.getElementById("pageTitle").textContent = c;
+    var tasks = (byCat[c] || []).slice().sort(function (a, b) { return a.localeCompare(b); });
+    box.innerHTML = '<div class="goal-section" data-cat="' + escapeHtml(c) + '">' +
+      '<div class="cat-actions">' +
+        '<button type="button" class="btn btn-ghost btn-small" data-act="rename-cat">Rename</button>' +
+        '<button type="button" class="btn btn-ghost btn-small" data-act="delete-cat">Delete</button>' +
+      "</div>" +
+      (tasks.length
+        ? tasks.map(function (t) {
+            return '<div class="goal-row" data-task="' + escapeHtml(t) + '">' +
+              '<span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(t) + "</span></span>" +
+              '<input type="checkbox" class="switch tasklib-suggest" title="Show in suggestions" aria-label="Show ' + escapeHtml(t) + ' in suggestions"' + (isSuggested(t) ? " checked" : "") + ">" +
+              '<button type="button" class="btn btn-ghost btn-small" data-act="edit-task">Edit</button>' +
+              '<button type="button" class="btn btn-ghost btn-small" data-act="remove-task">Remove</button>' +
+            "</div>";
+          }).join("")
+        : '<div class="goal-section-hint">No tasks defined yet.</div>') +
+      '<div class="row" style="margin-top:0.5rem;">' +
+        '<input type="text" class="tasklib-new-task" placeholder="Add a task under ' + escapeHtml(c) + '">' +
+        '<button type="button" class="btn btn-ghost btn-small" data-act="add-task">Add</button>' +
+      "</div></div>";
   }
 
   // ---------- menu page: hub for pages that moved off the bottom tab bar ----------
@@ -2920,7 +2940,7 @@
       sec("menu", "Menu", [
         "<b>Routines</b> — build and edit routines.",
         "<b>Settings</b> — turn the task-done sound on or off, separately on each device.",
-        "<b>Categories</b> — tap <b>Add category</b> to create one (type the name and press Enter or Add), then define the tasks under each category. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off). Pick a suggestion and its category fills in automatically; you can still edit it.",
+        "<b>Categories</b> — tap <b>Add category</b> to create one (type the name and press Enter or Add). The list shows each category with its number of tasks; tap one to open its page, where you can rename or delete it and define its tasks. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off). Pick a suggestion and its category fills in automatically; you can still edit it.",
         "<b>Compare</b> — compare two dates across up to 3 categories, hour by hour.",
         "<b>Goals</b> — a daily time goal for each category.",
         "<b>Tasks</b> — default duration and optional daily budget for each task.",
@@ -6354,6 +6374,8 @@
   // ---------- categories page ----------
   var tasklibList = document.getElementById("tasklibList");
   tasklibList.addEventListener("click", function (ev) {
+    var openRow = ev.target.closest("[data-open-cat]");
+    if (openRow) { location.hash = "#category/" + encodeURIComponent(openRow.dataset.openCat); return; }
     var addBtn = ev.target.closest('[data-act="add-task"]');
     if (addBtn) {
       var sec = addBtn.closest(".goal-section");
@@ -6371,7 +6393,13 @@
     var renameCatBtn = ev.target.closest('[data-act="rename-cat"]');
     if (renameCatBtn) {
       var oldName = renameCatBtn.closest(".goal-section").dataset.cat;
-      askText("Rename category", "Category name", oldName, function (newName) { renameCategory(oldName, newName); });
+      askText("Rename category", "Category name", oldName, function (newName) {
+        catDetail = newName.trim();
+        renameCategory(oldName, newName);
+        // stay on this category's page under its new name
+        var shown = findCaseInsensitive(state.categories, catDetail) || catDetail;
+        location.replace("#category/" + encodeURIComponent(shown));
+      });
       return;
     }
     var deleteCatBtn = ev.target.closest('[data-act="delete-cat"]');
@@ -6387,6 +6415,8 @@
   });
   tasklibList.addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter") return;
+    var row = ev.target.closest && ev.target.closest("[data-open-cat]");
+    if (row && ev.target === row) { ev.preventDefault(); location.hash = "#category/" + encodeURIComponent(row.dataset.openCat); return; }
     if (ev.target.classList.contains("tasklib-new-task")) {
       ev.preventDefault();
       addTaskCatalog(ev.target.value, ev.target.closest(".goal-section").dataset.cat);
