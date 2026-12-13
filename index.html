@@ -2827,7 +2827,7 @@
       box.innerHTML = cats.map(function (c) {
         var n = (byCat[c] || []).length;
         return '<div class="cat-row" role="button" tabindex="0" data-open-cat="' + escapeHtml(c) + '">' +
-          '<span class="cat-name"><span class="cat-sq" style="background:' + catColor(c) + '"></span>' + escapeHtml(c) + "</span>" +
+          '<span class="cat-name"><span class="cat-sq" style="background:' + categoryGroupColor(c) + '"></span>' + escapeHtml(c) + "</span>" +
           '<span class="cat-count">' + n + (n === 1 ? " task" : " tasks") + "</span>" +
           '<i data-lucide="chevron-right"></i></div>';
       }).join("");
