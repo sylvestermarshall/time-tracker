@@ -1295,8 +1295,6 @@
   var scheduleInsertAfter = -1;
   // same idea, for Schedule Beta's own mid-list insert form
   var scheduleBetaInsertAfter = -1;
-  // the open insert form is the "carve out of the next task" variant
-  var scheduleBetaInsertEat = false;
   // index of the Schedule Beta row currently expanded for editing (tap a row
   // to open it, like a Home timeline entry), or -1 if none is
   var scheduleBetaExpandedIdx = -1;
@@ -3216,7 +3214,7 @@
         "<b>Edit</b>: tap a task to open it in the same sheet as standard add. Changing its start time shifts the later tasks by the same amount.",
         "<b>Plan → Actual</b>: a duration shown as <i>old → new</i> means the real gap differs from the plan. Double-tap it to reset the plan.",
         "<b>Reorder</b>: drag a task card (on a phone, press and hold first). Times are re-chained.",
-        "<b>⋯ menu</b>: <b>Set aside this + N after</b> (moves this unfinished task and every one after it into Saved, see below), <b>Insert task after</b>, <b>Split next task</b> (carve a new task out of the next one, without pushing anything) and <b>Delete</b>.",
+        "<b>⋯ menu</b>: <b>Set aside this + N after</b> (moves this unfinished task and every one after it into Saved, see below), <b>Insert task after</b> and <b>Delete</b>.",
         "<b>Insert task</b> asks for a duration: 5m, 10m, 15m, <b>Till now</b> (from the start time to the current time) or your own minutes.",
         "<b>Later</b>: tasks with no time, listed under the timed ones. Tap one and give it a time to move it into place.",
         "<b>Sleep</b>: a task in the category “Sleep” carries past midnight, and the whole night counts on the day you wake up.",
@@ -4170,7 +4168,7 @@
   }
   // the shared field markup for both of Schedule Beta's forms (the per-row
   // edit form and the mid-list insert form) — time + Now/ago, an optional
-  // duration (insert needs one to know how much to carve out; a plain edit
+  // duration (insert needs one to know how much to push the later tasks; a plain edit
   // doesn't, its row's gap is inferred the same way the rest of Schedule's
   // rows are), task + chips + autocomplete, category + chips + autocomplete.
   // prefix namespaces the field classes/data-acts so the two forms' fields
@@ -4232,11 +4230,11 @@
     scheduleBetaInsertDraft = null;
     return '<div class="sb-sheet-wrap"><div class="sb-sheet-backdrop" data-act="schedulebeta-insert-cancel"></div><div class="sb-sheet">' +
       '<div class="panel schedulebeta-edit" data-idx="' + afterIdx + '"' + (draft && draft.drop != null ? ' data-drop="' + draft.drop + '"' : "") + ">" +
-        '<div class="sb-sheet-head"><div class="sb-sheet-title">' + (scheduleBetaInsertEat ? "Split next task" : "Insert task") + "</div>" +
+        '<div class="sb-sheet-head"><div class="sb-sheet-title">' + "Insert task" + "</div>" +
           '<button type="button" class="iconbtn sb-sheet-close" data-act="schedulebeta-insert-cancel" aria-label="Close"><i data-lucide="x"></i></button></div>' +
         scheduleBetaFormFieldsHtml("sbi", draft || { time: displaced ? displaced.time : "", text: "", category: "" }, true) +
         '<div class="form-actions">' +
-          '<button type="button" class="btn btn-primary" data-act="schedulebeta-insert-save" data-idx="' + afterIdx + '"><i data-lucide="' + (scheduleBetaInsertEat ? "scissors" : "plus") + '"></i>Add</button>' +
+          '<button type="button" class="btn btn-primary" data-act="schedulebeta-insert-save" data-idx="' + afterIdx + '"><i data-lucide="plus"></i>Add</button>' +
         "</div>" +
       "</div>" +
     "</div></div>";
@@ -5158,8 +5156,6 @@
                   (row.text && (cbtMatches(row.text) || row.cbt) ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-log-menu" data-idx="' + i + '">Log CBT</button>' : "") +
                   (row.done !== "yes" && row.text && !cbtMatches(row.text) ? '<button type="button" role="menuitem" class="sb-more-item" data-act="cbt-reminder" data-idx="' + i + '">' + (row.cbt ? "Remove CBT reminder" : "Set CBT reminder") + "</button>" : "") +
                   (untimed ? "" : '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert" data-idx="' + i + '">Insert task after</button>') +
-                  (!untimed && rows[i + 1] && rows[i + 1].time ?
-                    '<button type="button" role="menuitem" class="sb-more-item" data-act="schedulebeta-insert-eat" data-idx="' + i + '">Split next task</button>' : "") +
                   '<button type="button" role="menuitem" class="sb-more-item danger" data-act="schedulebeta-delete" data-idx="' + i + '">Delete</button>' +
                 "</div>" : "") +
               "</div>" +
@@ -5800,35 +5796,6 @@
         var tt = (delta && r.time) ? minutesToHHMM(hhmmToMinutes(r.time) + delta) : r.time;
         rows[i] = Object.assign({}, r, { time: tt, updatedAt: now });
       }
-      setScheduleBetaRows(s, dayK, rows);
-      syncScheduleBetaLoggedEntries(s, dayK);
-      return s;
-    });
-  }
-  // like insertScheduleBetaTask, but nothing after the new row is pushed
-  // down: the new task takes its minutes out of the row that follows it
-  // (e.g. a block of "Work" you reserved before knowing what the work was).
-  // That row just starts later and its plan shrinks by what was taken.
-  function eatScheduleBetaTask(afterIdx, t, dur, text, category) {
-    var dayK = scheduleBetaViewDate;
-    var now = new Date().toISOString();
-    queueMutation(function (s) {
-      var rows = scheduleBetaRows(s, dayK).slice();
-      var next = rows[afterIdx + 1];
-      if (!next || !next.time) return s;
-      var endMin = hhmmToMinutes(t) + dur;
-      var eaten = Math.max(0, endMin - hhmmToMinutes(next.time));
-      var tailFree = 0;
-      for (var q = rows.length - 1; q >= 0 && !rows[q].time && !rows[q].text; q--) tailFree++;
-      if (!tailFree) rows.push(blankScheduleBetaRow());
-      for (var k = rows.length - 2; k > afterIdx; k--) rows[k + 1] = rows[k];
-      rows[afterIdx + 1] = { time: t, text: text || "", category: category || "", plannedMin: dur, done: "", loggedEntryId: "", updatedAt: now };
-      var shrunk = Object.assign({}, next, { time: minutesToHHMM(Math.max(endMin, hhmmToMinutes(next.time))) });
-      if (next.plannedMin != null) shrunk.plannedMin = Math.max(1, next.plannedMin - eaten);
-      rows[afterIdx + 2] = shrunk;
-      // every position from the new row on shifted — stamp them all fresh
-      // (same reason as insertScheduleBetaTask)
-      for (var i = afterIdx + 2; i < rows.length; i++) rows[i] = Object.assign({}, rows[i], { updatedAt: now });
       setScheduleBetaRows(s, dayK, rows);
       syncScheduleBetaLoggedEntries(s, dayK);
       return s;
@@ -6874,16 +6841,6 @@
       // closes any row currently expanded for editing
       scheduleBetaExpandedIdx = -1;
       scheduleBetaInsertAfter = +insBtn.dataset.idx;
-      scheduleBetaInsertEat = false;
-      scheduleBetaAgoN = 0;
-      render();
-      return;
-    }
-    var eatBtn = ev.target.closest('[data-act="schedulebeta-insert-eat"]');
-    if (eatBtn) {
-      scheduleBetaExpandedIdx = -1;
-      scheduleBetaInsertAfter = +eatBtn.dataset.idx;
-      scheduleBetaInsertEat = true;
       scheduleBetaAgoN = 0;
       render();
       return;
@@ -6948,27 +6905,13 @@
       if (!dur || dur <= 0) { durEl.focus(); return; }
       // same start time as the task above: the new one goes in front of it and
       // pushes it down by its duration (rather than making a 24-hour task)
-      var eatMode = scheduleBetaInsertEat;
       var sameRows = scheduleBetaRows(state, scheduleBetaViewDate);
-      while (afterIdx >= 0 && sameRows[afterIdx] && sameRows[afterIdx].time === t) { afterIdx--; eatMode = false; }
+      while (afterIdx >= 0 && sameRows[afterIdx] && sameRows[afterIdx].time === t) { afterIdx--; }
       var dropIdx = form.dataset.drop ? +form.dataset.drop : null;
       var inc = catEl.value.trim(), int = textEl.value.trim();
       if (inc && form.dataset.newCat && form.dataset.newCat === inc) addCategoryOnly(inc);
       if (inc && int && form.dataset.newTask && form.dataset.newTask === int) addTaskCatalog(int, inc);
       if (!confirmNoSameTimeNeighbour(scheduleBetaRows(state, scheduleBetaViewDate).slice(0, afterIdx + 1).concat([{}], scheduleBetaRows(state, scheduleBetaViewDate).slice(afterIdx + 1)), afterIdx + 1, t, false)) return;
-      if (eatMode) {
-        var eatRows = scheduleBetaRows(state, scheduleBetaViewDate);
-        var eatNext = eatRows[afterIdx + 1], eatAfter = eatRows[afterIdx + 2];
-        if (eatNext && eatNext.time && eatAfter && eatAfter.time &&
-            hhmmToMinutes(t) + dur >= hhmmToMinutes(eatAfter.time)) {
-          alert("That's longer than the time left in the next task, so there's nothing to carve it out of.");
-          durEl.focus();
-          return;
-        }
-        scheduleBetaInsertAfter = -1;
-        eatScheduleBetaTask(afterIdx, t, dur, textEl.value, catEl.value);
-        return;
-      }
       scheduleBetaInsertAfter = -1;
       insertScheduleBetaTask(afterIdx, t, dur, textEl.value, catEl.value, dropIdx);
       return;
