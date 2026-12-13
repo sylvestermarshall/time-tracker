@@ -568,8 +568,14 @@
   .cat-menu { left: auto; right: 0; }
   .cat-menu.up { top: auto; bottom: calc(100% + 4px); }
   /* the category's tasks: a flat list like the Categories page */
+  #tasklibList .task-head { position: relative; border-bottom: 1px solid var(--line); }
+  #tasklibList .task-head-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.2rem 0.2rem 0.5rem; }
+  #tasklibList .task-head .ov-section-label { margin: 0; }
+  #tasklibList .task-head-row > .ov-section-label { flex: 1 1 auto; }
+  #tasklibList .task-head-sug { display: inline-flex; align-items: center; gap: 0.3rem; flex: 0 0 auto; }
+  /* the spacer is as wide as the ⋯ button, so "Suggestions" ends where the switches end */
+  #tasklibList .task-head-gap { width: 2.2rem; flex: 0 0 auto; }
   #tasklibList .task-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.55rem 0.2rem 0.55rem 0.2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
-  #tasklibList .task-row:first-child { border-top: 1px solid var(--line); }
   #tasklibList .task-row:active { background: var(--accent-soft); }
   #tasklibList .task-name { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; padding: 0.4rem 0; }
   #tasklibList .task-row .switch, #tasklibList .task-row .sb-more-wrap { flex: 0 0 auto; }
@@ -2834,7 +2840,14 @@
     var tasks = (byCat[c] || []).slice().sort(function (a, b) { return a.localeCompare(b); });
     box.innerHTML = '<div class="goal-section" data-cat="' + escapeHtml(c) + '">' +
       (tasks.length
-        ? tasks.map(function (t) {
+        ? '<div class="task-head"><div class="task-head-row"><span class="ov-section-label">Tasks</span>' +
+            '<span class="task-head-sug"><span class="ov-section-label">Suggestions</span>' +
+            '<button type="button" class="wp-info-btn" aria-label="About suggestions" aria-expanded="false"><i data-lucide="info"></i></button></span>' +
+            '<span class="task-head-gap"></span></div>' +
+          '<div class="wp-info" hidden role="dialog" aria-label="About suggestions">' +
+            '<button type="button" class="wp-info-close" aria-label="Close"><i data-lucide="x"></i></button>' +
+            "<p>Turn on suggestions to see this task when typing its name. Selecting it automatically fills in the category.</p></div></div>" +
+          tasks.map(function (t) {
             return '<div class="task-row" data-task="' + escapeHtml(t) + '">' +
               '<span class="task-name">' + escapeHtml(t) + "</span>" +
               '<input type="checkbox" class="switch tasklib-suggest" title="Show in suggestions" aria-label="Show ' + escapeHtml(t) + ' in suggestions"' + (isSuggested(t) ? " checked" : "") + ">" +
@@ -5788,8 +5801,8 @@
     box.style.top = (top - c.top) + "px";
   }
   function closeInfoBoxes() {
-    document.querySelectorAll("#overviewBody .wp-info").forEach(function (b) { b.hidden = true; });
-    document.querySelectorAll("#overviewBody .wp-info-btn").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+    document.querySelectorAll(".wp-info").forEach(function (b) { b.hidden = true; });
+    document.querySelectorAll(".wp-info-btn").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
   }
   // tapping anywhere else (or Escape) closes an open info box; scrolling or resizing keeps it on screen
   document.addEventListener("click", function (ev) {
@@ -5797,8 +5810,8 @@
   });
   document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeInfoBoxes(); });
   function replaceOpenInfo() {
-    var box = document.querySelector("#overviewBody .wp-info:not([hidden])");
-    if (box) placeInfoBox(box.closest(".wp-card"), box, box.closest(".wp-card").querySelector(".wp-info-btn"));
+    var box = document.querySelector(".wp-info:not([hidden])");
+    if (box) placeInfoBox(box.parentNode, box, box.parentNode.querySelector(".wp-info-btn"));
   }
   window.addEventListener("scroll", replaceOpenInfo, { passive: true });
   window.addEventListener("resize", replaceOpenInfo);
@@ -6428,6 +6441,17 @@
     }
     var dots = ev.target.closest(".task-more");
     if (dots) { toggleCatMenu(dots); return; }
+  });
+  // the ⓘ next to "Suggestions": same info box as the Day comparison charts
+  tasklibList.addEventListener("click", function (ev) {
+    var ib = ev.target.closest(".wp-info-btn"), ic = ev.target.closest(".wp-info-close");
+    if (!ib && !ic) return;
+    var head = (ib || ic).closest(".task-head"), box = head.querySelector(".wp-info"), btn = head.querySelector(".wp-info-btn");
+    var open = ib ? box.hidden : false;
+    closeInfoBoxes();
+    box.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) placeInfoBox(head, box, btn);
   });
   tasklibList.addEventListener("change", function (ev) {
     if (!ev.target.classList.contains("tasklib-suggest")) return;
