@@ -464,6 +464,7 @@
     padding: 0.9rem 1rem; border: 1px solid var(--line-soft);
   }
   .wp-title { font-weight: 700; margin-bottom: 0.1rem; }
+  .wp-card.empty .wp-title { margin-bottom: 0; color: var(--ink-faint); }
   .wp-sub { font-size: 0.78rem; color: var(--ink-faint); margin-bottom: 0.6rem; }
   .wp-stats { display: grid; gap: 0.3rem; margin-bottom: 0.6rem; }
   .wp-stat { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--ink-soft); }
@@ -2184,7 +2185,8 @@
           for (var ci = 0; ci < state.categories.length; ci++) {
             if (state.categories[ci].toLowerCase() === name.toLowerCase()) { CAT = state.categories[ci]; break; }
           }
-          return '<div class="wp-card">' + workPulseCardHtml(CAT, nowD) + "</div>";
+          var card = workPulseCardHtml(CAT, nowD);
+          return '<div class="wp-card' + (card.indexOf("wp-stats") < 0 ? " empty" : "") + '">' + card + "</div>";
         }).join("") + "</div>";
     } finally { rowsCache = null; }
   }
@@ -2247,9 +2249,13 @@
       paths + xl + "</svg>";
     function stat(color, dash, label, v) {
       return '<div class="wp-stat"><span class="swatch" style="border-color:' + color + (dash ? ";border-top-style:dashed" : "") + '"></span>' +
-        label + "<b>" + fmtMins(Math.round(v)) + "</b></div>";
+        label + "<b>" + (Math.round(v) > 0 ? fmtMins(Math.round(v)) : "-") + "</b></div>";
     }
     var clock = pad(nowD.getHours()) + ":" + pad(nowD.getMinutes());
+    // nothing logged up to now, today or on any earlier day: just the title
+    if (Math.round(tNow) <= 0 && Math.round(yNow) <= 0 && Math.round(aNow) <= 0) {
+      return '<div class="wp-title">' + escapeHtml(CAT) + " so far</div>";
+    }
     return '<div class="wp-title">' + escapeHtml(CAT) + ' so far</div>' +
       '<div class="wp-sub">Up to ' + clock + ", same time each day. Days under 1h are skipped.</div>" +
       '<div class="wp-stats">' +
