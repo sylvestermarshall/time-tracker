@@ -4377,7 +4377,7 @@
     });
 
     if (!items.length) {
-      box.innerHTML =
+      box.innerHTML = '<div class="ov-section-label">Time breakdown</div>' +
         '<p class="ov-empty">' + (overviewShowScheduled ? "Nothing scheduled for this day." : "Nothing logged yet for this day.") + "</p>" + pulseSectionHtml();
       return;
     }
@@ -4400,7 +4400,7 @@
       "</div>";
     }).join("");
 
-    box.innerHTML = '<div id="ovBars">' + list + "</div>" + pulseSectionHtml();
+    box.innerHTML = '<div id="ovBars"><div class="ov-section-label">Time breakdown</div>' + list + "</div>" + pulseSectionHtml();
     updateOvSegVisibility();
   }
 
