@@ -542,7 +542,7 @@
   .ov-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; margin-bottom: 0.3rem; }
   .ov-row-name { font-weight: 700; display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow-wrap: anywhere; }
   .ov-row-nums { font-family: "JetBrains Mono", monospace; font-size: 0.82rem; color: var(--ink-soft); flex-shrink: 0; white-space: nowrap; }
-  .ov-track { position: relative; height: 0.7rem; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
+  .ov-track { position: relative; height: 0.35rem; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
   .ov-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; min-width: 2px; }
   .ov-goal-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: 0.6; }
   .ov-status { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; margin-top: 0.28rem; color: var(--ink-faint); }
@@ -4236,15 +4236,13 @@
     var scale = Math.max.apply(null, [1].concat(items.map(function (x) { return Math.max(x.spent, x.goal); })));
     var list = items.map(function (x) {
       var barColor = x.uncat ? "var(--ink-faint)" : catColor(x.cat);
-      var rowBadge = '<span class="icon-badge icon-badge--sm" style="background:' + barColor + '"><i data-lucide="' +
-        (x.uncat ? "circle-dot" : categoryIcon(x.cat)) + '"></i></span>';
       var pctSpent = Math.max(x.spent > 0 ? 3 : 0, Math.min(100, x.spent / scale * 100));
       var tick = x.goal ? '<span class="ov-goal-tick" style="left:' + Math.min(100, x.goal / scale * 100) + '%"></span>' : "";
       var nums = fmtMins(x.spent) +
         (x.goal ? ' <span style="opacity:.55">/ ' + fmtMins(x.goal) + "</span>" : "");
       return '<div class="ov-row" data-cat="' + escapeHtml(x.cat) + '">' +
         '<div class="ov-row-head">' +
-          '<span class="ov-row-name">' + rowBadge + escapeHtml(x.cat) + "</span>" +
+          '<span class="ov-row-name">' + escapeHtml(x.cat) + "</span>" +
           '<span class="ov-row-nums">' + nums + "</span>" +
         "</div>" +
         '<div class="ov-track"><span class="ov-fill" style="width:' + pctSpent + "%;background:" + barColor + '"></span>' + tick + "</div>" +
