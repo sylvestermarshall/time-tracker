@@ -1340,7 +1340,6 @@
     return null;
   }
 
-  var CAT_COLORS = ["#5865f2", "#f0b232", "#9b59b6", "#eb459e", "#3498db", "#23a55a", "#e67e22", "#949ba4"];
   // Colour groups: predefined for now, kept in one place under stable ids so names/colours can become
   // customisable later without touching category data (state.catGroups only stores category -> group id).
   var COLOR_GROUPS = [
@@ -1362,13 +1361,8 @@
   function categoryGroupColor(cat) { var g = categoryGroup(cat); return g ? g.color : NO_GROUP_COLOR; }
   // a task takes the colour of the category it's saved under
   function taskGroupColor(task) { return categoryGroupColor(state.taskCatalog[task] || ""); }
-  function catColor(name) {
-    var list = state.categories.length ? state.categories : [];
-    var i = list.indexOf(name);
-    if (i < 0) i = Math.abs(hashStr(name)) % CAT_COLORS.length;
-    return CAT_COLORS[i % CAT_COLORS.length];
-  }
-  function hashStr(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h << 5) - h + s.charCodeAt(i) | 0; return h; }
+  // every category/task colour in the app comes from the category's colour group (neutral grey when it has none)
+  function catColor(name) { return categoryGroupColor(name); }
   // black or white text, whichever reads better on the given hex background
   function contrastText(hex) {
     var c = hex.replace("#", "");
