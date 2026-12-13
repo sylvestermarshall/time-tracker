@@ -460,7 +460,17 @@
     background: var(--surface); border-radius: var(--radius-card);
     padding: 0.9rem 1rem;
   }
-  .wp-title { font-weight: 700; margin-bottom: 0.6rem; }
+  .wp-card { position: relative; }
+  .wp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; }
+  .wp-title { font-weight: 700; }
+  .wp-info-btn, .wp-info-close { background: none; border: 0; padding: 0.2rem; color: var(--ink-faint); cursor: pointer; display: inline-flex; border-radius: 6px; }
+  .wp-info-btn:hover, .wp-info-close:hover { color: var(--ink); }
+  .wp-info-btn svg, .wp-info-close svg { width: 1.1rem; height: 1.1rem; }
+  .wp-info { position: absolute; top: 2.6rem; left: 0.6rem; right: 0.6rem; z-index: 5; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow); padding: 0.7rem 2.2rem 0.4rem 0.8rem; font-size: 0.82rem; color: var(--ink-soft); }
+  .wp-info[hidden] { display: none; }
+  .wp-info p { margin: 0 0 0.5rem; }
+  .wp-info b { color: var(--ink); }
+  .wp-info-close { position: absolute; top: 0.4rem; right: 0.4rem; }
   .ov-pulse-head { display: flex; align-items: center; justify-content: space-between; margin: 1.1rem 0 0.4rem; }
   .ov-pulse-head .ov-section-label { margin: 0; }
   .ov-pulse-head .sb-more-menu { left: auto; right: 0; }
@@ -2358,11 +2368,18 @@
     }
     // nothing done in this category yet today: no chart (earlier days only matter for comparing)
     if (Math.round(tNow) <= 0) return "";
-    return '<div class="wp-title">' + escapeHtml(CAT) + '</div>' +
+    var info = '<div class="wp-info" hidden role="dialog" aria-label="How this chart works">' +
+      '<button type="button" class="wp-info-close" aria-label="Close"><i data-lucide="x"></i></button>' +
+      "<p><b>Today</b> is the time you've logged in " + escapeHtml(CAT) + " so far today.</p>" +
+      "<p><b>Last logged</b> is the most recent earlier day with at least 1h in " + escapeHtml(CAT) + (yDate ? " (" + escapeHtml(yLabel) + ")" : "") + ".</p>" +
+      "<p><b>Average</b> is the average of up to 7 earlier weekdays with at least 1h" + (wk.length ? " (" + wk.length + " used here)" : "") + ".</p>" +
+      "<p>Each is read up to the same time of day, so the lines compare like with like. Days under 1h are skipped, not counted as zero.</p></div>";
+    return '<div class="wp-head"><div class="wp-title">' + escapeHtml(CAT) + '</div>' +
+      '<button type="button" class="wp-info-btn" aria-label="How this chart works" aria-expanded="false"><i data-lucide="info"></i></button></div>' + info +
       '<div class="wp-stats">' +
         stat("var(--pulse-today)", false, "Today", tNow) +
-        stat("var(--ink-faint)", false, "Last", yNow) +
-        stat("var(--ink-faint)", true, "Avg", aNow) +
+        stat("var(--ink-faint)", false, "Last logged", yNow) +
+        stat("var(--ink-faint)", true, "Average", aNow) +
       "</div>" + svg;
   }
 
@@ -2870,7 +2887,7 @@
       sec("bar-chart-2", "Overview", [
         "How much time each category took on a day, with your goals alongside.",
         "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
-        "<b>Day comparison</b> shows a chart for the categories you pick (Work, Upskilling, Venture and Career to start), but only for the ones you have spent time on today, comparing today with your last logged day and recent average. Each chart compares <b>Today</b> (yellow) with <b>Last</b> (the latest earlier day with at least an hour in that category, solid grey) and <b>Avg</b> (the average of up to 7 such earlier weekdays, dotted grey), all up to the same time of day. Days with under an hour are skipped, not counted as zero. The ⋯ next to its heading has <b>Arrange</b> and <b>Categories</b>. Arrange: drag the charts up or down to set their order. <b>Categories</b> lets you switch a chart on or off for any category.",
+        "<b>Day comparison</b> shows a chart for the categories you pick (tap the ⓘ on a chart for a short explanation) (Work, Upskilling, Venture and Career to start), but only for the ones you have spent time on today, comparing today with your last logged day and recent average. Each chart compares <b>Today</b> (yellow) with <b>Last logged</b> (the latest earlier day with at least an hour in that category, solid grey) and <b>Average</b> (the average of up to 7 such earlier weekdays, dotted grey), all up to the same time of day. Days with under an hour are skipped, not counted as zero. The ⋯ next to its heading has <b>Arrange</b> and <b>Categories</b>. Arrange: drag the charts up or down to set their order. <b>Categories</b> lets you switch a chart on or off for any category.",
         "<b>Copy report</b> and <b>Download CSV</b> export the day."
       ]) +
       sec("brain", "ABC", [
@@ -5661,6 +5678,17 @@
     if (more) { menu.hidden = !menu.hidden; more.setAttribute("aria-expanded", !menu.hidden); return; }
     if (ev.target.closest("#ovPulseArrange")) { location.hash = "#arrange"; return; }
     if (ev.target.closest("#ovPulseCats")) { location.hash = "#pulsecats"; return; }
+    // the ⓘ on a chart opens a short explanation; ✕ (or tapping ⓘ again) closes it
+    var ib = ev.target.closest(".wp-info-btn"), ic = ev.target.closest(".wp-info-close");
+    if (ib || ic) {
+      var card = (ib || ic).closest(".wp-card"), box = card.querySelector(".wp-info");
+      var open = ib ? box.hidden : false;
+      document.querySelectorAll("#overviewBody .wp-info").forEach(function (b) { b.hidden = true; });
+      document.querySelectorAll("#overviewBody .wp-info-btn").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+      box.hidden = !open;
+      if (ib) ib.setAttribute("aria-expanded", open ? "true" : "false");
+      return;
+    }
   });
   document.addEventListener("click", function (ev) {
     var menu = document.getElementById("ovPulseMenu");
