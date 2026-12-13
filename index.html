@@ -2420,6 +2420,8 @@
   // "#day[/DATE]" full day · "#overview[/DATE]" day breakdown · "#goals" · else home
   function applyRoute() {
     var prevRoute = route;
+    // opening a category remembers where the list was scrolled, so coming back lands there
+    if (prevRoute === "categories") catListScroll = window.scrollY;
     var h = (location.hash || "").replace(/^#\/?/, "");
     function datedFrom(prefix) {
       var p = h.slice(prefix.length).replace(/^\//, "");
@@ -2516,14 +2518,17 @@
     document.getElementById("scheduleBetaPage").hidden = !isScheduleBeta;
     document.getElementById("comparePage").hidden = !isCompare;
     document.getElementById("compareDetailPage").hidden = !isCompareDetail;
+    // back from a category: the list stays exactly where it was left; every other page starts at the top
+    var backToList = route === "categories" && prevRoute === "category";
     window.scrollTo(0, 0);
     render();
+    if (backToList) window.scrollTo(0, catListScroll);
   }
     function goToOverview(dayK) { location.hash = "#overview/" + (dayK || todayKey()); }
   function goToGoals() { location.hash = "#goals"; }
   function goToTasks() { location.hash = "#tasks"; }
   function goToCategories() { location.hash = "#categories"; }
-  var catDetail = "";
+  var catDetail = "", catListScroll = 0;
   function goToMenu() { location.hash = "#menu"; }
   function goToData() { location.hash = "#data"; }
   function goToHelp() { location.hash = "#help"; }
