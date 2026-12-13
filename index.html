@@ -2254,8 +2254,8 @@
         label + "<b>" + (Math.round(v) > 0 ? fmtMins(Math.round(v)) : "-") + "</b></div>";
     }
     var clock = pad(nowD.getHours()) + ":" + pad(nowD.getMinutes());
-    // nothing logged up to now, today or on any earlier day: just the title
-    if (Math.round(tNow) <= 0 && Math.round(yNow) <= 0 && Math.round(aNow) <= 0) {
+    // nothing done in this category yet today: just the title (earlier days only matter for comparing)
+    if (Math.round(tNow) <= 0) {
       return '<div class="wp-title">' + escapeHtml(CAT) + "</div>";
     }
     return '<div class="wp-title">' + escapeHtml(CAT) + ' so far</div>' +
