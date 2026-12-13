@@ -962,7 +962,7 @@
 
   <!-- CATEGORIES: define tasks under each category, for autofill on the log form -->
   <div id="categoriesPage" hidden>
-    <button type="button" class="sb-fab" id="catFab"><i data-lucide="plus"></i>Add category</button>
+    <button type="button" class="sb-fab" id="catFab"><i data-lucide="plus"></i><span id="catFabLabel">Add category</span></button>
     <div id="tasklibList"></div>
   </div>
 
@@ -2775,7 +2775,7 @@
       (byCat[c] || (byCat[c] = [])).push(t);
     });
     var inDetail = route === "category";
-    document.getElementById("catFab").style.display = inDetail ? "none" : "";
+    document.getElementById("catFabLabel").textContent = inDetail ? "Add task" : "Add category";
     if (!inDetail) {
       document.getElementById("pageTitle").textContent = "Categories";
       if (!cats.length) {
@@ -2812,10 +2812,7 @@
             "</div>";
           }).join("")
         : '<div class="goal-section-hint">No tasks defined yet.</div>') +
-      '<div class="row" style="margin-top:0.5rem;">' +
-        '<input type="text" class="tasklib-new-task" placeholder="Add a task under ' + escapeHtml(c) + '">' +
-        '<button type="button" class="btn btn-ghost btn-small" data-act="add-task">Add</button>' +
-      "</div></div>";
+      "</div>";
   }
 
   // ---------- menu page: hub for pages that moved off the bottom tab bar ----------
@@ -2940,7 +2937,7 @@
       sec("menu", "Menu", [
         "<b>Routines</b> — build and edit routines.",
         "<b>Settings</b> — turn the task-done sound on or off, separately on each device.",
-        "<b>Categories</b> — tap <b>Add category</b> to create one (type the name and press Enter or Add). The list shows each category with its number of tasks; tap one to open its page, where you can rename or delete it and define its tasks. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off). Pick a suggestion and its category fills in automatically; you can still edit it.",
+        "<b>Categories</b> — tap <b>Add category</b> to create one (type the name and press Enter or Add). The list shows each category with its number of tasks; tap one to open its page, where you can rename or delete it and use <b>Add task</b> to define its tasks. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off). Pick a suggestion and its category fills in automatically; you can still edit it.",
         "<b>Compare</b> — compare two dates across up to 3 categories, hour by hour.",
         "<b>Goals</b> — a daily time goal for each category.",
         "<b>Tasks</b> — default duration and optional daily budget for each task.",
@@ -3219,23 +3216,24 @@
       return s;
     });
   }
-  // Categories page: the floating "Add category" button opens a full-screen sheet with one field
-  function openCategorySheet() {
+  // Categories pages: the floating Add button opens a full-screen sheet with one field
+  // (a new category on the list, a new task inside a category)
+  function openNameSheet(title, label, placeholder, onAdd) {
     if (sbQuickEl) return;
     var el = document.createElement("div");
     el.className = "sb-sheet-wrap sbq-wrap";
     el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet">' +
-      '<div class="sb-sheet-head"><div class="sb-sheet-title">Add category</div>' +
+      '<div class="sb-sheet-head"><div class="sb-sheet-title">' + escapeHtml(title) + '</div>' +
         '<button type="button" class="iconbtn sbc-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
-      '<div class="field"><label class="lbl" for="sbcName">Category name</label>' +
-        '<input type="text" id="sbcName" placeholder="e.g. Work" autocomplete="off" enterkeyhint="done"></div>' +
+      '<div class="field"><label class="lbl" for="sbcName">' + escapeHtml(label) + '</label>' +
+        '<input type="text" id="sbcName" placeholder="' + escapeHtml(placeholder) + '" autocomplete="off" enterkeyhint="done"></div>' +
       '<div class="form-actions"><button type="button" class="btn btn-primary sbc-add"><i data-lucide="plus"></i>Add</button></div></div>';
     var input = el.querySelector("#sbcName");
     var submit = function () {
       var name = input.value.trim();
       if (!name) { input.focus(); return; }
       closeQuickAdd();
-      addCategoryOnly(name);
+      onAdd(name);
     };
     input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
     el.addEventListener("click", function (ev) {
@@ -3248,7 +3246,14 @@
     if (window.lucide) lucide.createIcons();
     input.focus();
   }
-  document.getElementById("catFab").addEventListener("click", openCategorySheet);
+  document.getElementById("catFab").addEventListener("click", function () {
+    if (route === "category") {
+      var cat = catDetail;
+      openNameSheet("Add task", "Task name", "e.g. Email", function (name) { addTaskCatalog(name, cat); });
+    } else {
+      openNameSheet("Add category", "Category name", "e.g. Work", addCategoryOnly);
+    }
+  });
 
   // pick a routine, then type its start time
   function openRoutineSheet() {
@@ -6376,12 +6381,6 @@
   tasklibList.addEventListener("click", function (ev) {
     var openRow = ev.target.closest("[data-open-cat]");
     if (openRow) { location.hash = "#category/" + encodeURIComponent(openRow.dataset.openCat); return; }
-    var addBtn = ev.target.closest('[data-act="add-task"]');
-    if (addBtn) {
-      var sec = addBtn.closest(".goal-section");
-      addTaskCatalog(sec.querySelector(".tasklib-new-task").value, sec.dataset.cat);
-      return;
-    }
     var rmBtn = ev.target.closest('[data-act="remove-task"]');
     if (rmBtn) { removeTaskCatalog(rmBtn.closest(".goal-row").dataset.task); return; }
     var editBtn = ev.target.closest('[data-act="edit-task"]');
@@ -6417,10 +6416,6 @@
     if (ev.key !== "Enter") return;
     var row = ev.target.closest && ev.target.closest("[data-open-cat]");
     if (row && ev.target === row) { ev.preventDefault(); location.hash = "#category/" + encodeURIComponent(row.dataset.openCat); return; }
-    if (ev.target.classList.contains("tasklib-new-task")) {
-      ev.preventDefault();
-      addTaskCatalog(ev.target.value, ev.target.closest(".goal-section").dataset.cat);
-    }
   });
 
   // keep the "now" ticking while an entry is still running
