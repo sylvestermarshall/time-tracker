@@ -582,6 +582,10 @@
   #tasklibList .task-dur-wrap:not(.has-avg) input.task-dur { padding-top: 0.6rem; padding-bottom: 0.6rem; }
   input.task-dur::placeholder { color: var(--ink-faint); -webkit-text-fill-color: var(--ink-faint); opacity: 0.7; font-weight: 400; }
   /* task editor */
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .sb-sheet-sub { font-size: 0.8rem; color: var(--ink-faint); margin-top: 0.1rem; }
+  .field-err { color: var(--danger); font-size: 0.8rem; margin-top: 0.35rem; min-height: 1.1em; }
+  .field-err:empty { display: none; }
   .te-field select { width: 100%; font: inherit; font-size: 0.95rem; background: var(--field); color: var(--ink); border: 1px solid var(--field); border-radius: var(--radius-control); padding: 0.6rem 0.75rem; }
   .te-switch { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 1rem 0; }
   .te-switch small { display: block; color: var(--ink-faint); font-size: 0.78rem; margin-top: 0.1rem; }
@@ -2871,23 +2875,38 @@
       '<div class="sb-sheet-head"><div class="sb-sheet-title">Edit task</div>' +
         '<button type="button" class="iconbtn te-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
       '<div class="field"><label class="lbl" for="teName">Task name</label>' +
-        '<input type="text" id="teName" autocomplete="off" value="' + escapeHtml(task) + '"></div>' +
+        '<input type="text" id="teName" autocomplete="off" enterkeyhint="done" value="' + escapeHtml(task) + '">' +
+        '<div class="field-err" id="teErr" role="alert"></div></div>' +
       '<div class="field te-field"><label class="lbl" for="teCat">Category</label><select id="teCat">' +
         cats.map(function (c) { return '<option value="' + escapeHtml(c) + '"' + (c === oldCat ? " selected" : "") + ">" + escapeHtml(c) + "</option>"; }).join("") +
       "</select></div>" +
-      '<label class="te-switch"><span>Show in autofill suggestions</span>' +
+      '<label class="te-switch"><span>Show in task suggestions</span>' +
         '<input type="checkbox" class="switch" id="teSuggest"' + (isSuggested(task) ? " checked" : "") + "></label>" +
-      '<div class="form-actions"><button type="submit" class="btn btn-primary">Save changes</button></div></form>';
+      '<div class="form-actions"><button type="submit" class="btn btn-primary" id="teSave" disabled>Save changes</button></div></form>';
     el.addEventListener("click", function (ev) {
       if (ev.target.closest(".te-close") || ev.target.classList.contains("sb-sheet-backdrop")) closeQuickAdd();
     });
     el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeQuickAdd(); });
+    var nameIn = el.querySelector("#teName"), catIn = el.querySelector("#teCat"), sugIn = el.querySelector("#teSuggest");
+    var saveBtn = el.querySelector("#teSave"), errEl = el.querySelector("#teErr"), wasOn = isSuggested(task);
+    // Save is live only when something changed and everything is valid
+    var check = function () {
+      var name = nameIn.value.trim();
+      var msg = name ? taskNameError(name, task) : "";
+      errEl.textContent = msg;
+      var changed = name !== task || catIn.value !== oldCat || sugIn.checked !== wasOn;
+      saveBtn.disabled = !name || !!msg || !changed;
+      return !saveBtn.disabled;
+    };
+    nameIn.addEventListener("input", check);
+    catIn.addEventListener("change", check);
+    sugIn.addEventListener("change", check);
     el.querySelector("form").addEventListener("submit", function (ev) {
       ev.preventDefault();
-      var name = el.querySelector("#teName").value.trim();
-      if (!name) { el.querySelector("#teName").focus(); return; }
-      var cat = el.querySelector("#teCat").value, mins = dd; // the default duration is edited on the category page; keep it
-      var on = el.querySelector("#teSuggest").checked;
+      if (!check()) return;
+      var name = nameIn.value.trim();
+      var cat = catIn.value, mins = dd; // the default duration is edited on the category page; keep it
+      var on = sugIn.checked;
       closeQuickAdd();
       saveTaskEdit(task, oldCat, name, cat, mins, on);
     });
@@ -3276,23 +3295,35 @@
   }
   // Categories pages: the floating Add button opens a full-screen sheet with one field
   // (a new category on the list, a new task inside a category)
-  function openNameSheet(title, label, placeholder, onAdd) {
+  // opts: { subtitle, validate(name) -> error message or "" }
+  function openNameSheet(title, label, placeholder, onAdd, opts) {
     if (sbQuickEl) return;
+    opts = opts || {};
     var el = document.createElement("div");
     el.className = "sb-sheet-wrap sbq-wrap";
     el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet">' +
-      '<div class="sb-sheet-head"><div class="sb-sheet-title">' + escapeHtml(title) + '</div>' +
+      '<div class="sb-sheet-head"><div><div class="sb-sheet-title">' + escapeHtml(title) + "</div>" +
+        (opts.subtitle ? '<div class="sb-sheet-sub">' + escapeHtml(opts.subtitle) + "</div>" : "") + "</div>" +
         '<button type="button" class="iconbtn sbc-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
       '<div class="field"><label class="lbl" for="sbcName">' + escapeHtml(label) + '</label>' +
-        '<input type="text" id="sbcName" placeholder="' + escapeHtml(placeholder) + '" autocomplete="off" enterkeyhint="done"></div>' +
-      '<div class="form-actions"><button type="button" class="btn btn-primary sbc-add"><i data-lucide="plus"></i>Add</button></div></div>';
-    var input = el.querySelector("#sbcName");
-    var submit = function () {
+        '<input type="text" id="sbcName" placeholder="' + escapeHtml(placeholder) + '" autocomplete="off" enterkeyhint="done">' +
+        '<div class="field-err" id="sbcErr" role="alert"></div></div>' +
+      '<div class="form-actions"><button type="button" class="btn btn-primary sbc-add" disabled><i data-lucide="plus"></i>Add</button></div></div>';
+    var input = el.querySelector("#sbcName"), addBtn = el.querySelector(".sbc-add"), err = el.querySelector("#sbcErr");
+    var check = function () {
       var name = input.value.trim();
-      if (!name) { input.focus(); return; }
+      var msg = name && opts.validate ? opts.validate(name) : "";
+      err.textContent = msg;
+      addBtn.disabled = !name || !!msg;
+      return !addBtn.disabled;
+    };
+    var submit = function () {
+      if (!check()) return;
+      var name = input.value.trim();
       closeQuickAdd();
       onAdd(name);
     };
+    input.addEventListener("input", check);
     input.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); submit(); } });
     el.addEventListener("click", function (ev) {
       if (ev.target.closest(".sbc-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
@@ -3304,12 +3335,20 @@
     if (window.lucide) lucide.createIcons();
     input.focus();
   }
+  // a task name is unique across the catalog (a task belongs to one category), ignoring case and outer spaces
+  function taskNameError(name, exceptTask) {
+    var others = Object.keys(state.taskCatalog).filter(function (t) { return t !== exceptTask; });
+    var hit = findCaseInsensitive(others, name.trim());
+    return hit ? "This task already exists in " + state.taskCatalog[hit] + "." : "";
+  }
   document.getElementById("catFab").addEventListener("click", function () {
     if (route === "category") {
       var cat = catDetail;
-      openNameSheet("Add task", "Task name", "e.g. Email", function (name) { addTaskCatalog(name, cat); });
+      openNameSheet("Add task", "Task name", "e.g. Email", function (name) { addTaskCatalog(name, cat); },
+        { subtitle: cat, validate: function (n) { return taskNameError(n, null); } });
     } else {
-      openNameSheet("Add category", "Category name", "e.g. Work", addCategoryOnly);
+      openNameSheet("Add category", "Category name", "e.g. Work", addCategoryOnly,
+        { validate: function (n) { return findCaseInsensitive(manageableCategories(), n) ? "This category already exists." : ""; } });
     }
   });
 
