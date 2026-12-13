@@ -941,10 +941,14 @@
   <!-- OVERVIEW: at-a-glance day breakdown -->
   <div id="overviewPage" hidden>
     <div id="overviewBody"></div>
-    <div class="ov-actions">
-      <button type="button" class="btn btn-ghost btn-small" id="ovCopy">Copy report for ChatGPT</button>
-      <button type="button" class="btn btn-ghost btn-small" id="ovCsv">Download CSV</button>
-    </div>
+  </div>
+  </div>
+
+  <!-- CHATGPT: copy a report of the Overview to paste into ChatGPT -->
+  <div id="chatgptPage" hidden>
+    <div class="ov-section-label">Overview</div>
+    <p class="goals-intro">Copies a report of the Overview, the progress bars and the Day comparison charts, ready to paste into ChatGPT. It uses the day shown on Overview: <b id="cgDay"></b>.</p>
+    <button type="button" class="btn btn-primary" id="cgCopy">Copy report for ChatGPT</button>
   </div>
 
   <!-- CATEGORIES: define tasks under each category, for autofill on the log form -->
@@ -2308,7 +2312,8 @@
         (cards ? '<div class="wp-grid">' + cards + "</div>" : '<p class="wp-nothing">No time logged yet today.</p>');
     } finally { rowsCache = null; }
   }
-  function workPulseCardHtml(CAT, nowD) {
+  // dataOnly: return the numbers (for the ChatGPT report) instead of the card
+  function workPulseCardHtml(CAT, nowD, dataOnly) {
     var nowMin = nowD.getHours() * 60 + nowD.getMinutes();
     var today = todayKey();
     // days you didn't log (under an hour of the category) are skipped, not counted as
@@ -2331,6 +2336,7 @@
       return wk.reduce(function (a, pts) { return a + seriesValueAt(pts, t); }, 0) / wk.length;
     }
     var tNow = seriesValueAt(tSeries, nowMin), yNow = seriesValueAt(ySeries, nowMin), aNow = avgAt(nowMin);
+    if (dataOnly) return { today: Math.round(tNow), last: Math.round(yNow), avg: Math.round(aNow), lastLabel: yDate ? yLabel : "", n: wk.length };
     var x0 = 360, x1 = Math.min(1440, Math.max(1080, Math.ceil((nowMin + 1) / 60) * 60));
     var W = 260, H = 120, padL = 4, padR = 4, padT = 12, padB = 18;
     var plotW = W - padL - padR, plotH = H - padT - padB;
@@ -2407,6 +2413,8 @@
       route = "routines";
     } else if (h === "data") {
       route = "data";
+    } else if (h === "chatgpt") {
+      route = "chatgpt";
     } else if (h === "pulsecats") {
       route = "pulsecats";
     } else if (h === "arrange") {
@@ -2454,11 +2462,12 @@
     var isSettings = route === "settings";
     var isArrange = route === "arrange";
     var isPulseCats = route === "pulsecats";
+    var isChatgpt = route === "chatgpt";
     var isTrend = route === "trend";
     var isAbc = route === "abc";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings || isArrange || isPulseCats;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings || isArrange || isPulseCats || isChatgpt;
     document.getElementById("backHome").hidden = isScheduleBeta;
     // Overview has no title or back button: the tab bar is the way around
     document.querySelector("header.top .header-row").hidden = isOverview;
@@ -2473,6 +2482,7 @@
     document.getElementById("settingsPage").hidden = !isSettings;
     document.getElementById("arrangePage").hidden = !isArrange;
     document.getElementById("pulseCatsPage").hidden = !isPulseCats;
+    document.getElementById("chatgptPage").hidden = !isChatgpt;
     updateSyncPillVisibility();
     document.getElementById("trendPage").hidden = !isTrend;
     document.getElementById("abcPage").hidden = !isAbc;
@@ -2489,6 +2499,7 @@
   function goToMenu() { location.hash = "#menu"; }
   function goToData() { location.hash = "#data"; }
   function goToHelp() { location.hash = "#help"; }
+  function goToChatgpt() { location.hash = "#chatgpt"; }
   function goToSettings() { location.hash = "#settings"; }
   function goToRoutines() { location.hash = "#routines"; }
   function goToTrend() { location.hash = "#trend"; }
@@ -2529,6 +2540,11 @@
     if (route === "routines") { renderRoutines(); return; }
     if (route === "help") { renderHelpPage(); return; }
     if (route === "arrange") { renderArrange(); return; }
+    if (route === "chatgpt") {
+      document.getElementById("pageTitle").textContent = "ChatGPT";
+      document.getElementById("cgDay").textContent = keyToDate(viewDate).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+      return;
+    }
     if (route === "pulsecats") {
       document.getElementById("pageTitle").textContent = "Chart categories";
       document.getElementById("setPulseList").innerHTML = pulseCatNames().map(function (n) {
@@ -2786,6 +2802,7 @@
     { act: "menu-goals", icon: "target", label: "Goals", go: goToGoals },
     { act: "menu-tasks", icon: "list-checks", label: "Tasks", go: goToTasks },
     { act: "menu-trend", icon: "trending-up", label: "Category trend", go: goToTrend },
+    { act: "menu-chatgpt", icon: "message-square", label: "ChatGPT", go: goToChatgpt },
     { act: "menu-data", icon: "database", label: "Data", go: goToData },
     { act: "menu-settings", icon: "settings", label: "Settings", go: goToSettings },
     { act: "menu-help", icon: "book-open", label: "How to use", go: goToHelp },
@@ -2891,7 +2908,7 @@
         "How much time each category took on a day, with your goals alongside.",
         "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
         "<b>Day comparison</b> shows a chart for the categories you pick (tap the ⓘ on a chart for a short explanation) (Work, Upskilling, Venture and Career to start), but only for the ones you have spent time on today, comparing today with your last logged day and recent average. Each chart compares <b>Today</b> (yellow) with <b>Last logged</b> (the latest earlier day with at least an hour in that category, solid grey) and <b>Average</b> (the average of up to 7 such earlier weekdays, dotted grey), all up to the same time of day. Days with under an hour are skipped, not counted as zero. The ⋯ next to its heading has <b>Arrange</b> and <b>Categories</b>. Arrange: drag the charts up or down to set their order. <b>Categories</b> lets you switch a chart on or off for any category.",
-        "<b>Copy report</b> and <b>Download CSV</b> export the day."
+        "<b>Menu → ChatGPT</b> copies a report of the Overview (the progress bars and the Day comparison charts) to paste into ChatGPT."
       ]) +
       sec("brain", "ABC", [
         "A thought record for tough tasks: <b>A</b> the task, <b>B</b> your thoughts about it, <b>C</b> what happened as a result."
@@ -4380,7 +4397,7 @@
     updateOvSegVisibility();
   }
 
-  // ---------- day export (CSV + a report to paste into ChatGPT) ----------
+  // ---------- the Overview report to paste into ChatGPT ----------
   function dayEntryRows(dayK) {
     var now = Date.now(), isToday = dayK === todayKey();
     return rowsForDay(dayK).filter(function (r) { return !r.entry.stop; })
@@ -4397,17 +4414,6 @@
           task: r.entry.task || ""
         };
       });
-  }
-  function csvCell(s) {
-    s = String(s == null ? "" : s);
-    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  }
-  function buildCsv(dayK) {
-    var lines = ["date,start,end,duration_minutes,category,task"];
-    dayEntryRows(dayK).forEach(function (e) {
-      lines.push([dayK, e.start, e.end, e.mins, csvCell(e.category), csvCell(e.task)].join(","));
-    });
-    return lines.join("\r\n");
   }
   function dayCategoryStats(dayK) {
     var now = Date.now(), isToday = dayK === todayKey();
@@ -4432,20 +4438,12 @@
     var niceDate = keyToDate(dayK).toLocaleDateString(undefined,
       { weekday: "long", year: "numeric", month: "long", day: "numeric" });
     var st = dayCategoryStats(dayK);
-    var investG = st.items.filter(function (x) { return !x.uncat && x.kind === "invest" && x.goal > 0; });
-    var limitG = st.items.filter(function (x) { return !x.uncat && x.kind === "limit" && x.goal > 0; });
     var L = [];
-    L.push("# Time Tracker — " + niceDate);
+    L.push("# Time Tracker: Overview, " + niceDate);
     L.push("");
-    L.push("## Summary");
-    L.push("- Time tracked: " + fmtMins(st.wallMin));
-    if (st.items[0]) L.push("- Most time on: " + st.items[0].cat + " (" + fmtMins(st.items[0].spent) + ")");
-    if (investG.length) L.push("- Time goals reached: " +
-      investG.filter(function (x) { return x.spent >= x.goal; }).length + " of " + investG.length);
-    if (limitG.length) L.push("- Limits kept: " +
-      limitG.filter(function (x) { return x.spent <= x.goal; }).length + " of " + limitG.length);
+    L.push("## Progress bars");
+    L.push("Time tracked: " + fmtMins(st.wallMin));
     L.push("");
-    L.push("## By category");
     L.push("| Category | Spent | Target | Aim | Status |");
     L.push("|---|---|---|---|---|");
     st.items.forEach(function (x) {
@@ -4460,34 +4458,35 @@
           (x.spent === x.goal ? "at cap" : "OVER by " + fmtMins(x.spent - x.goal)));
       L.push("| " + x.cat + " | " + fmtMins(x.spent) + " | " + target + " | " + aim + " | " + status + " |");
     });
-    var tKeys = Object.keys(state.taskGoals);
-    if (tKeys.length) {
-      var spentByKey = {};
-      dayEntryRows(dayK).forEach(function (e) {
-        if (!e.task) return;
-        var kk = (e.category || "—") + "\n" + e.task;
-        spentByKey[kk] = (spentByKey[kk] || 0) + (e.mins === "" ? 0 : e.mins);
+    // the Day comparison charts: always today so far, at the same time of day for each line
+    var nowD = new Date(), clock = pad(nowD.getHours()) + ":" + pad(nowD.getMinutes());
+    var cmp = [];
+    rowsCache = buildRows();
+    try {
+      pulseOrderList().forEach(function (name) {
+        var CAT = name;
+        for (var ci = 0; ci < state.categories.length; ci++) {
+          if (state.categories[ci].toLowerCase() === name.toLowerCase()) { CAT = state.categories[ci]; break; }
+        }
+        var p = workPulseCardHtml(CAT, nowD, true);
+        if (p.today > 0) cmp.push({ cat: CAT, p: p });
       });
+    } finally { rowsCache = null; }
+    L.push("");
+    L.push("## Day comparison");
+    if (!cmp.length) {
+      L.push("No time logged yet today in the charted categories.");
+    } else {
+      L.push("Today so far (up to " + clock + ") against the same time of day on earlier days. \"Last logged\" is the latest earlier day with at least 1h in the category; \"Average\" is over up to 7 earlier weekdays with at least 1h. Days under 1h are skipped.");
       L.push("");
-      L.push("## Task budgets");
-      L.push("| Task | Category | Spent today | Budget/day | Status |");
-      L.push("|---|---|---|---|---|");
-      tKeys.sort().forEach(function (kk) {
-        var p = kk.split("\n"), cat = p[0], task = p.slice(1).join("\n");
-        var budget = state.taskGoals[kk], sp = Math.round(spentByKey[kk] || 0);
-        var status = sp === 0 ? "not done today"
-          : sp <= budget ? fmtMins(budget - sp) + " under" : "OVER by " + fmtMins(sp - budget);
-        L.push("| " + task.replace(/\|/g, "/") + " | " + cat + " | " + fmtMins(sp) + " | " + fmtMins(budget) + " | " + status + " |");
+      L.push("| Category | Today | Last logged | Average |");
+      L.push("|---|---|---|---|");
+      cmp.forEach(function (c) {
+        var f = function (m) { return m > 0 ? fmtMins(m) : "—"; };
+        L.push("| " + c.cat + " | " + f(c.p.today) + " | " + f(c.p.last) + (c.p.lastLabel ? " (" + c.p.lastLabel + ")" : "") +
+          " | " + f(c.p.avg) + (c.p.n ? " (" + c.p.n + " days)" : "") + " |");
       });
     }
-    L.push("");
-    L.push("## Timeline");
-    L.push("| Start | End | Duration | Category | Task |");
-    L.push("|---|---|---|---|---|");
-    dayEntryRows(dayK).forEach(function (e) {
-      L.push("| " + e.start + " | " + (e.end || "(ongoing)") + " | " + (e.mins === "" ? "—" : fmtMins(e.mins)) +
-        " | " + (e.category || "—") + " | " + String(e.task).replace(/\|/g, "/") + " |");
-    });
     L.push("");
     L.push("---");
     L.push("Please review my day: what went well, what I could have done differently, and what to try tomorrow.");
@@ -6246,11 +6245,8 @@
     });
   }
 
-  document.getElementById("ovCopy").addEventListener("click", function () {
+  document.getElementById("cgCopy").addEventListener("click", function () {
     copyText(buildReport(viewDate), this);
-  });
-  document.getElementById("ovCsv").addEventListener("click", function () {
-    downloadFile("time-tracker-" + viewDate + ".csv", buildCsv(viewDate), "text/csv");
   });
 
   // ---------- goals page ----------
