@@ -526,6 +526,7 @@
   #tasklibList .goal-section + .goal-section { border-top: 1px solid var(--line); margin-top: 1.4rem; padding-top: 1.2rem; }
 
   /* ---------- overview page ---------- */
+  /* summary card on the Category trend page */
   .ov-gist {
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card);
     padding: 1rem 1.1rem; margin-bottom: 1.1rem; box-shadow: var(--shadow-soft);
@@ -4183,7 +4184,6 @@
   // ---------- overview page ----------
   function renderOverview() {
     var box = document.getElementById("overviewBody");
-    var isToday = viewDate === todayKey();
     var rows = rowsForDay(viewDate).filter(function (r) { return !r.entry.stop; });
 
     // both views are worked out every time so the categories can stay in the same places
@@ -4204,7 +4204,6 @@
       sched.byCat[c] = (sched.byCat[c] || 0) + m * 60000;
     });
     var cur = overviewShowScheduled ? sched : logged;
-    var wallMs = cur.wall;
     var mins = function (m, c) { return Math.round((m.byCat[c] || 0) / 60000); };
 
     // the same categories in both views: every one with logged or scheduled time or a goal
@@ -4235,25 +4234,6 @@
     }
 
     var scale = Math.max.apply(null, [1].concat(items.map(function (x) { return Math.max(x.spent, x.goal); })));
-    var top = items.reduce(function (a, b) { return b.spent > a.spent ? b : a; }, items[0]);
-    var investG = items.filter(function (x) { return !x.uncat && x.kind === "invest" && x.goal > 0; });
-    var limitG = items.filter(function (x) { return !x.uncat && x.kind === "limit" && x.goal > 0; });
-    var investMet = investG.filter(function (x) { return x.spent >= x.goal; }).length;
-    var limitKept = limitG.filter(function (x) { return x.spent <= x.goal; }).length;
-
-    var gist = '<div class="ov-gist">' +
-      (overviewShowScheduled ? "You’ve scheduled <b>" : "You’ve tracked <b>") + fmtMins(Math.round(wallMs / 60000)) + "</b>" +
-      (overviewShowScheduled ? (isToday ? " for today." : " for this day.") : isToday ? " so far today." : " on this day.") +
-      '<div class="ov-gist-line">Most time on <b>' + escapeHtml(top.cat) + "</b> · " + fmtMins(top.spent) + ".</div>" +
-      (investG.length || limitG.length
-        ? '<div class="ov-gist-line">' +
-          (investG.length ? "Reached <b>" + investMet + "/" + investG.length + "</b> time goals" : "") +
-          (investG.length && limitG.length ? " · " : "") +
-          (limitG.length ? "under <b>" + limitKept + "/" + limitG.length + "</b> limits" : "") +
-          ".</div>"
-        : "") +
-      "</div>";
-
     var list = items.map(function (x) {
       var barColor = x.uncat ? "var(--ink-faint)" : catColor(x.cat);
       var rowBadge = '<span class="icon-badge icon-badge--sm" style="background:' + barColor + '"><i data-lucide="' +
@@ -4286,7 +4266,7 @@
       "</div>";
     }).join("");
 
-    box.innerHTML = gist + '<div class="ov-section-label">Where your time went</div>' + list + pulseSectionHtml();
+    box.innerHTML = '<div class="ov-section-label">Where your time went</div>' + list + pulseSectionHtml();
   }
 
   // ---------- day export (CSV + a report to paste into ChatGPT) ----------
