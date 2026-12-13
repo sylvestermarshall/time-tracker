@@ -2036,7 +2036,7 @@
   function loadLocalCache() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? normalizeState(JSON.parse(raw)) : emptyState();
+      return raw ? dropDuplicateRowEntries(normalizeState(JSON.parse(raw))) : emptyState();
     } catch (e) { return emptyState(); }
   }
   function cacheLocal() {
@@ -2224,11 +2224,32 @@
       render();
     });
   }
+  // A schedule row owns the entry it logged (row.loggedEntryId). When two devices merge row edits
+  // position by position, a row can lose that link while its entry lives on, and ticking the row
+  // again logs a second entry for the same task — two overlapping entries at the same start.
+  // Any entry that no row owns but that duplicates one a row does own (same start, task and
+  // category) is dropped, with a tombstone so it stays gone after syncing.
+  function dropDuplicateRowEntries(s) {
+    var linked = {};
+    Object.keys(s.scheduleBetaByDate || {}).forEach(function (k) {
+      (s.scheduleBetaByDate[k] || []).forEach(function (r) { if (r && r.loggedEntryId) linked[r.loggedEntryId] = true; });
+    });
+    var key = function (e) { return e.startAt + "|" + String(e.task || "").toLowerCase() + "|" + String(e.category || "").toLowerCase(); };
+    var owned = {};
+    s.entries.forEach(function (e) { if (linked[e.id] && !e.stop) owned[key(e)] = true; });
+    var dups = s.entries.filter(function (e) { return !linked[e.id] && !e.stop && owned[key(e)]; });
+    if (!dups.length) return s;
+    var now = new Date().toISOString();
+    s.deletedIds = Object.assign({}, s.deletedIds);
+    dups.forEach(function (e) { s.deletedIds[e.id] = now; });
+    s.entries = s.entries.filter(function (e) { return dups.indexOf(e) < 0; });
+    return s;
+  }
   function queueMutation(mutateFn) {
     var sbPre = (route === "schedulebeta" && !scheduleBetaUndoing)
       ? { byDate: state.scheduleBetaByDate, entries: state.entries.slice(), aside: state.aside, cbt: state.cbtEntries } : null;
     state = mutateFn(state);
-    state = normalizeState(state);
+    state = dropDuplicateRowEntries(normalizeState(state));
     if (sbPre) {
       var diff = sbUndoDiff(sbPre, { byDate: state.scheduleBetaByDate, entries: state.entries, aside: state.aside, cbt: state.cbtEntries });
       if (diff) {
@@ -2253,7 +2274,7 @@
   // skipping render() is free.
   function queueMutationQuiet(mutateFn) {
     state = mutateFn(state);
-    state = normalizeState(state);
+    state = dropDuplicateRowEntries(normalizeState(state));
     cacheLocal();
     if (!getToken()) return;
     pendingSync = true;
@@ -2282,7 +2303,7 @@
       var remote = content ? JSON.parse(content) : null;
       if (!remote) return false;
       var remoteState = normalizeState(remote);
-      var merged = mergeState(state, remoteState);
+      var merged = dropDuplicateRowEntries(mergeState(state, remoteState));
       var changed = JSON.stringify(merged) !== JSON.stringify(state);
       state = merged;
       cacheLocal();
