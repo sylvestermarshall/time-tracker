@@ -2914,9 +2914,7 @@
       '<div class="field te-field"><label class="lbl" for="teCat">Category</label><select id="teCat">' +
         cats.map(function (c) { return '<option value="' + escapeHtml(c) + '"' + (c === oldCat ? " selected" : "") + ">" + escapeHtml(c) + "</option>"; }).join("") +
       "</select></div>" +
-      '<div class="field te-field"><label class="lbl" for="teDur">Default duration</label>' +
-        '<input type="text" id="teDur" class="task-dur" autocomplete="off" placeholder="' + (avg ? "~" + escapeHtml(fmtMins(avg)) : "—") + '" value="' + (dd ? escapeHtml(fmtMins(dd)) : "") + '"></div>' +
-      '<label class="te-switch"><span>Show in suggestions<small>Appears when typing its name; picking it fills in the category.</small></span>' +
+      '<label class="te-switch"><span>Show in autofill suggestions</span>' +
         '<input type="checkbox" class="switch" id="teSuggest"' + (isSuggested(task) ? " checked" : "") + "></label>" +
       '<div class="form-actions"><button type="submit" class="btn btn-primary">Save changes</button></div></form>';
     el.addEventListener("click", function (ev) {
@@ -2927,7 +2925,7 @@
       ev.preventDefault();
       var name = el.querySelector("#teName").value.trim();
       if (!name) { el.querySelector("#teName").focus(); return; }
-      var cat = el.querySelector("#teCat").value, mins = parseDuration(el.querySelector("#teDur").value);
+      var cat = el.querySelector("#teCat").value, mins = dd; // the default duration is edited on the category page; keep it
       var on = el.querySelector("#teSuggest").checked;
       closeQuickAdd();
       saveTaskEdit(task, oldCat, name, cat, mins, on);
