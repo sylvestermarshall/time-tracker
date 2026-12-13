@@ -544,9 +544,16 @@
   .ov-row-nums { display: flex; align-items: baseline; justify-content: flex-end; gap: 14px; font-family: "JetBrains Mono", monospace; font-size: 0.9rem; color: var(--ink); flex-shrink: 0; white-space: nowrap; }
   .ov-target { font-size: 0.78em; font-weight: 400; color: var(--ink-faint); }
   /* a fixed width, so every goal / limit text ends at the same place */
-  .ov-dur { font-weight: 500; min-width: 7ch; text-align: right; }
+  .ov-dur { font-weight: 500; text-align: right; }
+  .ov-row-nums.has-target .ov-dur { min-width: 7ch; }
   #overviewBody .ov-track { height: calc(0.35rem + 2px); }
   #overviewBody .ov-row-name { font-weight: 500; }
+  /* dotted line across the empty space, from the name to the time */
+  .ov-leader { flex: 1 1 auto; min-width: 12px; margin: 0 8px 0 10px; border-bottom: 1px dotted var(--ink-faint); opacity: 0.5; position: relative; top: -0.3em; }
+  .ov-row-nums.has-target { gap: 0; }
+  .ov-row-nums.has-target .ov-target { margin-right: 6px; }
+  .ov-row-nums.has-target .ov-dur { display: flex; align-items: baseline; }
+  .ov-row-nums.has-target .ov-dur::before { content: ""; flex: 1; margin-right: 6px; border-bottom: 1px dotted var(--ink-faint); opacity: 0.5; position: relative; top: -0.3em; }
   .ov-track { position: relative; height: 0.35rem; background: var(--line-soft); border-radius: 999px; overflow: hidden; }
   .ov-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 999px; }
   .ov-goal-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: 0.6; }
@@ -4250,7 +4257,8 @@
       return '<div class="ov-row" data-cat="' + escapeHtml(x.cat) + '">' +
         '<div class="ov-row-head">' +
           '<span class="ov-row-name">' + escapeHtml(x.cat) + "</span>" +
-          '<span class="ov-row-nums">' + nums + "</span>" +
+          '<span class="ov-leader"></span>' +
+          '<span class="ov-row-nums' + (x.goal ? " has-target" : "") + '">' + nums + "</span>" +
         "</div>" +
         '<div class="ov-track"><span class="ov-fill" style="width:' + pctSpent + "%;background:" + barColor + '"></span></div>' +
       "</div>";
