@@ -465,6 +465,10 @@
   .wp-title { font-weight: 700; }
   .wp-info-btn, .wp-info-close { background: none; border: 0; padding: 0.2rem; color: var(--ink-faint); cursor: pointer; display: inline-flex; border-radius: 6px; }
   .wp-info-btn:hover, .wp-info-close:hover { color: var(--ink); }
+  /* the icon looks small but its tappable area is ~44px */
+  .wp-info-btn, .wp-info-close { position: relative; }
+  .wp-info-btn::after, .wp-info-close::after { content: ""; position: absolute; inset: -0.7rem; }
+  .wp-info-close { position: absolute; }
   .wp-info-btn svg, .wp-info-close svg { width: 1.1rem; height: 1.1rem; }
   .wp-info { position: absolute; top: 2.6rem; left: 0.6rem; right: 0.6rem; z-index: 5; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow); padding: 0.7rem 2.2rem 0.4rem 0.8rem; font-size: 0.82rem; color: var(--ink-soft); }
   .wp-info[hidden] { display: none; }
@@ -5694,6 +5698,21 @@
     top = Math.max(margin, Math.min(top, limit - h));
     box.style.top = (top - c.top) + "px";
   }
+  function closeInfoBoxes() {
+    document.querySelectorAll("#overviewBody .wp-info").forEach(function (b) { b.hidden = true; });
+    document.querySelectorAll("#overviewBody .wp-info-btn").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+  }
+  // tapping anywhere else (or Escape) closes an open info box; scrolling or resizing keeps it on screen
+  document.addEventListener("click", function (ev) {
+    if (!ev.target.closest(".wp-info, .wp-info-btn")) closeInfoBoxes();
+  });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeInfoBoxes(); });
+  function replaceOpenInfo() {
+    var box = document.querySelector("#overviewBody .wp-info:not([hidden])");
+    if (box) placeInfoBox(box.closest(".wp-card"), box, box.closest(".wp-card").querySelector(".wp-info-btn"));
+  }
+  window.addEventListener("scroll", replaceOpenInfo, { passive: true });
+  window.addEventListener("resize", replaceOpenInfo);
   // Day comparison: the ⋯ menu offers Arrange
   document.getElementById("overviewBody").addEventListener("click", function (ev) {
     var more = ev.target.closest("#ovPulseMore"), menu = document.getElementById("ovPulseMenu");
@@ -5705,8 +5724,7 @@
     if (ib || ic) {
       var card = (ib || ic).closest(".wp-card"), box = card.querySelector(".wp-info");
       var open = ib ? box.hidden : false;
-      document.querySelectorAll("#overviewBody .wp-info").forEach(function (b) { b.hidden = true; });
-      document.querySelectorAll("#overviewBody .wp-info-btn").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+      closeInfoBoxes();
       box.hidden = !open;
       if (ib) ib.setAttribute("aria-expanded", open ? "true" : "false");
       if (open) placeInfoBox(card, box, ib);
