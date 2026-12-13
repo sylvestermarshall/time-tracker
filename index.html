@@ -846,7 +846,7 @@
   .ov-seg button[aria-checked="true"] { color: #fff; }
   .ov-seg button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
   /* room under the report so the control never covers the last section */
-  body[data-route="overview"] .shell { padding-bottom: calc(var(--tabbar-h, 4rem) + 16px + 46px + 24px); }
+  body[data-route="overview"] .shell { padding-bottom: calc(var(--tabbar-h, 4rem) + 24px); }
   @media (prefers-reduced-motion: reduce) { .ov-seg, .ov-seg-thumb, .ov-seg button { transition: none; } }
 
   /* ---------- modal ---------- */
@@ -912,7 +912,7 @@
     /* the day actions live in the sidebar here, and Home needs no page title */
     .sb-toolbar { display: none; }
     .ov-seg { bottom: 1.2rem; left: calc(14rem + (100vw - 14rem) / 2); }
-    body[data-route="overview"] .shell { padding-bottom: 6rem; }
+    body[data-route="overview"] .shell { padding-bottom: 2.5rem; }
     body[data-route="schedulebeta"] .header-row { display: none; }
     .sb-fab, .sb-fab:hover { color: #b5baff; }
   }
