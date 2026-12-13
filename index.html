@@ -460,9 +460,12 @@
     padding: 0.9rem 1rem; border: 1px solid var(--line-soft);
   }
   .wp-title { font-weight: 700; margin-bottom: 0.1rem; }
-  /* nothing to show: a compact one-line card, not stretched to its neighbour's height */
-  .wp-card.wp-none { align-self: start; padding: 0.55rem 1rem; }
-  .wp-card.wp-none .wp-title { margin: 0; color: var(--ink-faint); }
+  .ov-pulse-head { display: flex; align-items: center; justify-content: space-between; margin: 1.1rem 0 0.4rem; }
+  .ov-pulse-head .ov-section-label { margin: 0; }
+  .ov-pulse-head .sb-more-menu { left: auto; right: 0; }
+  .wp-nothing { color: var(--ink-faint); font-size: 0.9rem; margin: 0.4rem 0 1rem; }
+  .arr-row { display: flex; align-items: center; gap: 0.5rem; }
+  .arr-row .goal-cat { flex: 1; }
   .wp-sub { font-size: 0.78rem; color: var(--ink-faint); margin-bottom: 0.6rem; }
   .wp-stats { display: grid; gap: 0.3rem; margin-bottom: 0.6rem; }
   .wp-stat { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--ink-soft); }
@@ -954,6 +957,12 @@
     </div>
   </div>
 
+  <!-- ARRANGE: order of the Day comparison charts -->
+  <div id="arrangePage" hidden>
+    <p class="goals-intro">The order of the charts under Day comparison on Overview. A chart only shows on days you've spent time in that category.</p>
+    <div id="arrangeList"></div>
+  </div>
+
   <!-- SETTINGS: preferences kept on this device -->
   <div id="settingsPage" hidden>
     <label class="goal-row set-row">
@@ -1313,6 +1322,8 @@
       // tasks set aside during the day (shown in Saved): id -> {task, category,
       // mins, o, at, gone, day}. Only today's are shown; older ones are dropped
       aside: {},
+      // order of the charts under Overview > Day comparison: {order: [category names], at}
+      pulseOrder: { order: [], at: "" },
       // saved routines: id -> {name, tasks: [{task, category, mins}], o, at, gone}.
       // mins 0 = use the task's default duration. Newest change per routine wins
       routines: {},
@@ -1625,6 +1636,9 @@
         o: +a.o || 0, at: String(a.at || ""), gone: !!a.gone, day: String(a.day || "") };
     });
 
+    var po = raw.pulseOrder && typeof raw.pulseOrder === "object" ? raw.pulseOrder : {};
+    var pulseOrder = { order: (Array.isArray(po.order) ? po.order : []).filter(function (n) { return typeof n === "string"; }), at: String(po.at || "") };
+
     var routines = {};
     Object.keys(raw.routines && typeof raw.routines === "object" ? raw.routines : {}).forEach(function (k) {
       var r = raw.routines[k];
@@ -1640,7 +1654,7 @@
       entries: entries, categories: Object.keys(catSet).sort(),
       goals: goals, goalKinds: goalKinds, taskGoals: taskGoals, taskDefaultDur: taskDefaultDur, taskCatalog: taskCatalog,
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips, routines: routines, suggest: suggest, aside: aside,
+      chips: chips, routines: routines, suggest: suggest, aside: aside, pulseOrder: pulseOrder,
       deletedIds: deletedIds,
       deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
@@ -1698,6 +1712,7 @@
 
     var routines = Object.assign({}, a.routines);
     Object.keys(b.routines || {}).forEach(function (k) { if (!routines[k] || b.routines[k].at > routines[k].at) routines[k] = b.routines[k]; });
+    var pulseOrder = (b.pulseOrder && b.pulseOrder.at > ((a.pulseOrder && a.pulseOrder.at) || "")) ? b.pulseOrder : (a.pulseOrder || { order: [], at: "" });
     var aside = Object.assign({}, a.aside);
     Object.keys(b.aside || {}).forEach(function (k) { if (!aside[k] || b.aside[k].at > aside[k].at) aside[k] = b.aside[k]; });
     var suggest = Object.assign({}, a.suggest);
@@ -1734,7 +1749,7 @@
       taskDefaultDur: Object.assign({}, a.taskDefaultDur, b.taskDefaultDur),
       taskCatalog: mergeTaskCatalog(a.taskCatalog, b.taskCatalog, a.taskCatalogUpdatedAt, b.taskCatalogUpdatedAt),
       taskCatalogUpdatedAt: taskCatalogUpdatedAt,
-      chips: chips, suggest: suggest, aside: aside,
+      chips: chips, suggest: suggest, aside: aside, pulseOrder: pulseOrder,
       deletedIds: deletedIds, deletedCategories: deletedCategories, categoryRevivals: categoryRevivals,
       deletedTaskCatalog: deletedTaskCatalog, taskCatalogRevivals: taskCatalogRevivals,
       deletedGoals: deletedGoals, goalRevivals: goalRevivals,
@@ -2209,19 +2224,32 @@
   var PULSE_CATS = ["Work", "Upskilling", "Venture", "Career"];
   // the four pulse cards for the Overview page — always about today so far,
   // whichever day the page is showing
+  // the chart order saved from Arrange; charts missing from it keep their default place at the end
+  function pulseOrderList() {
+    var saved = (state.pulseOrder && state.pulseOrder.order) || [];
+    return saved.filter(function (n) { return PULSE_CATS.indexOf(n) >= 0; })
+      .concat(PULSE_CATS.filter(function (n) { return saved.indexOf(n) < 0; }));
+  }
+  function savePulseOrder(order) {
+    queueMutation(function (s) { s.pulseOrder = { order: order, at: new Date().toISOString() }; return s; });
+  }
   function pulseSectionHtml() {
     var nowD = new Date();
     rowsCache = buildRows();
     try {
-      return '<div class="ov-section-label">Day comparison</div><div class="wp-grid">' +
-        PULSE_CATS.map(function (name) {
-          var CAT = name;
-          for (var ci = 0; ci < state.categories.length; ci++) {
-            if (state.categories[ci].toLowerCase() === name.toLowerCase()) { CAT = state.categories[ci]; break; }
-          }
-          var card = workPulseCardHtml(CAT, nowD);
-          return '<div class="wp-card' + (card.indexOf("wp-stats") < 0 ? " wp-none" : "") + '">' + card + "</div>";
-        }).join("") + "</div>";
+      // only categories you've spent time on today get a chart
+      var cards = pulseOrderList().map(function (name) {
+        var CAT = name;
+        for (var ci = 0; ci < state.categories.length; ci++) {
+          if (state.categories[ci].toLowerCase() === name.toLowerCase()) { CAT = state.categories[ci]; break; }
+        }
+        var card = workPulseCardHtml(CAT, nowD);
+        return card ? '<div class="wp-card">' + card + "</div>" : "";
+      }).join("");
+      return '<div class="ov-pulse-head"><div class="ov-section-label">Day comparison</div>' +
+        '<div class="sb-more-wrap"><button type="button" class="schedule-icon-btn sb-more-btn" id="ovPulseMore" aria-label="Day comparison options" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>' +
+        '<div class="sb-more-menu" id="ovPulseMenu" role="menu" hidden><button type="button" role="menuitem" class="sb-more-item" id="ovPulseArrange">Arrange</button></div></div></div>' +
+        (cards ? '<div class="wp-grid">' + cards + "</div>" : '<p class="wp-nothing">No time logged yet today.</p>');
     } finally { rowsCache = null; }
   }
   function workPulseCardHtml(CAT, nowD) {
@@ -2286,10 +2314,8 @@
         label + "<b>" + (Math.round(v) > 0 ? fmtMins(Math.round(v)) : "-") + "</b></div>";
     }
     var clock = pad(nowD.getHours()) + ":" + pad(nowD.getMinutes());
-    // nothing done in this category yet today: just the title (earlier days only matter for comparing)
-    if (Math.round(tNow) <= 0) {
-      return '<div class="wp-title">' + escapeHtml(CAT) + "</div>";
-    }
+    // nothing done in this category yet today: no chart (earlier days only matter for comparing)
+    if (Math.round(tNow) <= 0) return "";
     return '<div class="wp-title">' + escapeHtml(CAT) + ' so far</div>' +
       '<div class="wp-sub">Up to ' + clock + ", same time each day. Days under 1h are skipped.</div>" +
       '<div class="wp-stats">' +
@@ -2320,6 +2346,8 @@
       route = "routines";
     } else if (h === "data") {
       route = "data";
+    } else if (h === "arrange") {
+      route = "arrange";
     } else if (h === "settings") {
       route = "settings";
     } else if (h === "help") {
@@ -2361,11 +2389,12 @@
     var isRoutines = route === "routines";
     var isData = route === "data";
     var isSettings = route === "settings";
+    var isArrange = route === "arrange";
     var isTrend = route === "trend";
     var isAbc = route === "abc";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings || isArrange;
     document.getElementById("backHome").hidden = isScheduleBeta;
     // Overview has no title or back button: the tab bar is the way around
     document.querySelector("header.top .header-row").hidden = isOverview;
@@ -2378,6 +2407,7 @@
     document.getElementById("routinesPage").hidden = !isRoutines;
     document.getElementById("dataPage").hidden = !isData;
     document.getElementById("settingsPage").hidden = !isSettings;
+    document.getElementById("arrangePage").hidden = !isArrange;
     updateSyncPillVisibility();
     document.getElementById("trendPage").hidden = !isTrend;
     document.getElementById("abcPage").hidden = !isAbc;
@@ -2402,7 +2432,18 @@
   function goToCompare() { location.hash = "#compare"; }
   function goToCompareDetail(cat) { compareDetailCat = cat; location.hash = "#comparedetail"; }
   function goDated(dayK) { goToOverview(dayK); }
+  function renderArrange() {
+    document.getElementById("pageTitle").textContent = "Arrange charts";
+    var order = pulseOrderList();
+    document.getElementById("arrangeList").innerHTML = order.map(function (n, i) {
+      return '<div class="goal-row arr-row" data-cat="' + escapeHtml(n) + '"><span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(n) + "</span></span>" +
+        '<button type="button" class="iconbtn" data-act="arr-up" aria-label="Move ' + escapeHtml(n) + ' up"' + (i === 0 ? " disabled" : "") + '><i data-lucide="chevron-up"></i></button>' +
+        '<button type="button" class="iconbtn" data-act="arr-down" aria-label="Move ' + escapeHtml(n) + ' down"' + (i === order.length - 1 ? " disabled" : "") + '><i data-lucide="chevron-down"></i></button></div>';
+    }).join("");
+  }
   function goHome() {
+    // Arrange belongs to Overview
+    if (route === "arrange") { goToOverview(viewDate); return; }
     // the detail page's back-chevron returns to Compare, not all the way
     // home — it's a drill-down from there, not its own top-level page
     if (route === "compareDetail") { goToCompare(); return; }
@@ -2423,6 +2464,7 @@
     if (route === "menu") { renderMenu(); return; }
     if (route === "routines") { renderRoutines(); return; }
     if (route === "help") { renderHelpPage(); return; }
+    if (route === "arrange") { renderArrange(); return; }
     if (route === "settings") {
       document.getElementById("pageTitle").textContent = "Settings";
       document.getElementById("setSound").checked = soundOn();
@@ -2776,7 +2818,7 @@
       sec("bar-chart-2", "Overview", [
         "How much time each category took on a day, with your goals alongside.",
         "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
-        "<b>Today so far</b> cards compare today with your last logged day and recent average for Work, Upskilling, Venture and Career.",
+        "<b>Day comparison</b> shows a chart for Work, Upskilling, Venture and Career, but only for the ones you have spent time on today, comparing today with your last logged day and recent average. The ⋯ next to its heading has <b>Arrange</b> to set the order of the charts.",
         "<b>Copy report</b> and <b>Download CSV</b> export the day."
       ]) +
       sec("brain", "ABC", [
@@ -5458,6 +5500,16 @@
   ovDayNav.addEventListener("change", function (ev) {
     if (ev.target.id === "ovDayPicker" && ev.target.value) goDated(ev.target.value);
   });
+  document.getElementById("arrangeList").addEventListener("click", function (ev) {
+    var btn = ev.target.closest("[data-act]");
+    if (!btn || btn.disabled) return;
+    var order = pulseOrderList(), cat = btn.closest(".arr-row").dataset.cat, i = order.indexOf(cat);
+    var j = btn.dataset.act === "arr-up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    order.splice(i, 1);
+    order.splice(j, 0, cat);
+    savePulseOrder(order);
+  });
   document.getElementById("backHome").addEventListener("click", goHome);
   window.addEventListener("hashchange", applyRoute);
 
@@ -5527,6 +5579,16 @@
       trendStart = dateKey(new Date(Date.now() - (n - 1) * 86400000));
       render();
     }
+  });
+  // Day comparison: the ⋯ menu offers Arrange
+  document.getElementById("overviewBody").addEventListener("click", function (ev) {
+    var more = ev.target.closest("#ovPulseMore"), menu = document.getElementById("ovPulseMenu");
+    if (more) { menu.hidden = !menu.hidden; more.setAttribute("aria-expanded", !menu.hidden); return; }
+    if (ev.target.closest("#ovPulseArrange")) { location.hash = "#arrange"; return; }
+  });
+  document.addEventListener("click", function (ev) {
+    var menu = document.getElementById("ovPulseMenu");
+    if (menu && !menu.hidden && !ev.target.closest(".ov-pulse-head")) menu.hidden = true;
   });
   // Logged / Scheduled: switch in place, keeping the category you're looking at where it is
   var ovSeg = document.getElementById("ovSeg");
@@ -6038,7 +6100,7 @@
     document.getElementById("sideActions").hidden = route !== "schedulebeta";
     // Goals/Tasks/Categories/Compare/Chips/Trend/Day have no tab of their own —
     // they're reached through Menu, so anything else falls back to highlighting it.
-    var activeTab = route === "schedulebeta" ? "home" : route === "overview" || route === "abc" ? route : "menu";
+    var activeTab = route === "schedulebeta" ? "home" : route === "overview" || route === "arrange" ? "overview" : route === "abc" ? route : "menu";
     document.querySelectorAll("#tabbar .tab-btn").forEach(function (btn) {
       btn.classList.toggle("active", btn.dataset.tab === activeTab);
     });
