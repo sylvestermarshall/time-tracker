@@ -2761,8 +2761,7 @@
       (byCat[c] || (byCat[c] = [])).push(t);
     });
 
-    var html = '<p class="goals-intro">Define the tasks you do under each category. <b>Switch a task on</b> to have it suggested as you type; pick it and the category fills in automatically (you can still edit it).</p>' +
-      '<div class="field">' +
+    var html = '<div class="field">' +
         '<label class="lbl" for="newCatInput">Add a category</label>' +
         '<div class="row"><input type="text" id="newCatInput" placeholder="e.g. Work">' +
           '<button type="button" class="btn btn-ghost btn-small" id="addCatBtn">Add</button></div>' +
@@ -2923,7 +2922,7 @@
       sec("menu", "Menu", [
         "<b>Routines</b> — build and edit routines.",
         "<b>Settings</b> — turn the task-done sound on or off, separately on each device.",
-        "<b>Categories</b> — define the tasks under each category. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off).",
+        "<b>Categories</b> — define the tasks under each category. Each task has a switch: only tasks switched <b>on</b> are suggested as you type (new ones start off). Pick a suggestion and its category fills in automatically; you can still edit it.",
         "<b>Compare</b> — compare two dates across up to 3 categories, hour by hour.",
         "<b>Goals</b> — a daily time goal for each category.",
         "<b>Tasks</b> — default duration and optional daily budget for each task.",
