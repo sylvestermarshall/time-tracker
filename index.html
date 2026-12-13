@@ -2924,14 +2924,7 @@
         '<input type="text" id="teDur" class="task-dur" autocomplete="off" placeholder="' + (avg ? "~" + escapeHtml(fmtMins(avg)) : "—") + '" value="' + (dd ? escapeHtml(fmtMins(dd)) : "") + '"></div>' +
       '<label class="te-switch"><span>Show in suggestions<small>Appears when typing its name; picking it fills in the category.</small></span>' +
         '<input type="checkbox" class="switch" id="teSuggest"' + (isSuggested(task) ? " checked" : "") + "></label>" +
-      '<div class="te-stats-label">Usage statistics</div>' +
-      '<div class="te-stats">' +
-        stat(info && info.count ? info.count : "—", "Times logged") +
-        stat(avg ? fmtMins(avg) : "—", "Average duration") +
-        stat(info && info.ms >= 30000 ? fmtMins(Math.round(info.ms / 60000)) : "—", "Total duration") +
-      "</div>" +
-      '<div class="form-actions"><button type="submit" class="btn btn-primary">Save changes</button>' +
-        '<button type="button" class="btn btn-ghost te-close">Close</button></div></form>';
+      '<div class="form-actions"><button type="submit" class="btn btn-primary">Save changes</button></div></form>';
     el.addEventListener("click", function (ev) {
       if (ev.target.closest(".te-close") || ev.target.classList.contains("sb-sheet-backdrop")) closeQuickAdd();
     });
