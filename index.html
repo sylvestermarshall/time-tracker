@@ -574,18 +574,21 @@
   #tasklibList .task-head-row > .ov-section-label { flex: 1 1 auto; }
   #tasklibList .task-head-dur .ov-section-label { text-align: right; }
   /* column headings: TASKS on the left, DURATION (with its ⓘ) over the duration column, a spacer as wide as the ⋯ button */
-  #tasklibList .task-head-dur { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.15rem; flex: 0 0 5.2rem; }
+  #tasklibList .task-head-dur { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.15rem; flex: 0 0 6rem; }
   #tasklibList .task-head-gap { width: 2.2rem; flex: 0 0 auto; }
   #tasklibList .task-row { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0.2rem; border-bottom: 1px solid var(--line); cursor: pointer; }
   #tasklibList .task-row:active { background: var(--accent-soft); }
   #tasklibList .task-name { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; padding: 0.4rem 0; }
   #tasklibList .task-row .sb-more-wrap { flex: 0 0 auto; }
   /* inline duration: bright = your default, muted ~4m = history, muted — = nothing yet */
-  #tasklibList input.task-dur, .te-dur input.task-dur {
-    width: 5.2rem; flex: 0 0 5.2rem; text-align: right; font-family: "JetBrains Mono", monospace; font-size: 0.9rem;
-    font-weight: 600; padding: 0.4rem 0.45rem; background: transparent; border: 1px solid transparent; color: var(--ink);
+  /* a boxed field; the history average sits small in its top-left corner like a floating label */
+  #tasklibList .task-dur-wrap { position: relative; flex: 0 0 6rem; width: 6rem; }
+  #tasklibList .task-dur-lbl { position: absolute; top: 0.28rem; left: 0.5rem; right: 0.5rem; font-size: 0.6rem; line-height: 1; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+  #tasklibList input.task-dur {
+    width: 100%; text-align: right; font-family: "JetBrains Mono", monospace; font-size: 0.95rem;
+    font-weight: 600; padding: 1.1rem 0.5rem 0.3rem; background: var(--field); border: 1px solid var(--field); color: var(--ink);
   }
-  #tasklibList input.task-dur:focus { background: var(--field); }
+  #tasklibList .task-dur-wrap:not(.has-avg) input.task-dur { padding-top: 0.6rem; padding-bottom: 0.6rem; }
   input.task-dur::placeholder { color: var(--ink-faint); -webkit-text-fill-color: var(--ink-faint); opacity: 0.7; font-weight: 400; }
   /* task editor */
   .te-field select { width: 100%; font: inherit; font-size: 0.95rem; background: var(--field); color: var(--ink); border: 1px solid var(--field); border-radius: var(--radius-control); padding: 0.6rem 0.75rem; }
@@ -2834,8 +2837,8 @@
           '<div class="wp-info" hidden role="dialog" aria-label="About duration">' +
             '<button type="button" class="wp-info-close" aria-label="Close"><i data-lucide="x"></i></button>' +
             "<p><b>Bright</b> (e.g. 15m): the default duration you set. It fills in the insert form when you pick this task.</p>" +
-            "<p><b>Muted with ~</b> (e.g. ~4m): your average so far, from past logs. Type a duration to use it or your own.</p>" +
-            "<p><b>—</b>: no default and no history yet.</p></div></div>" +
+            "<p><b>Small “avg” label</b> (e.g. avg 4m): your average so far, from past logs. Type a duration to set your own default.</p>" +
+            "<p><b>—</b>: no default set yet. Clear the box to remove a default.</p></div></div>" +
           tasks.map(function (t) {
             var dd = state.taskDefaultDur[taskKey(c, t)] || 0;
             var avg = taskAvgMins(stats[taskKey(c, t)]);
@@ -2853,8 +2856,9 @@
       "</div>";
   }
   function taskDurInputHtml(dd, avg, task) {
-    return '<input type="text" class="task-dur" inputmode="text" autocomplete="off" enterkeyhint="done" aria-label="Duration of ' + escapeHtml(task) + '" placeholder="' +
-      (avg ? "~" + escapeHtml(fmtMins(avg)) : "—") + '" value="' + (dd ? escapeHtml(fmtMins(dd)) : "") + '">';
+    return '<span class="task-dur-wrap' + (avg ? " has-avg" : "") + '">' + (avg ? '<span class="task-dur-lbl">avg ' + escapeHtml(fmtMins(avg)) + "</span>" : "") +
+      '<input type="text" class="task-dur" inputmode="text" autocomplete="off" enterkeyhint="done" aria-label="Duration of ' + escapeHtml(task) + '" placeholder="' +
+      '—" value="' + (dd ? escapeHtml(fmtMins(dd)) : "") + '"></span>';
   }
 
   // ---------- task editor (full screen on phones, a modal on desktop) ----------
@@ -6517,7 +6521,7 @@
     var editBtn = ev.target.closest('[data-act="edit-task"]');
     var taskRow = ev.target.closest(".task-row");
     // tapping the name (anywhere on the row except the duration and the menu) opens the editor too
-    if (editBtn || (taskRow && !ev.target.closest(".task-dur, .sb-more-wrap"))) {
+    if (editBtn || (taskRow && !ev.target.closest(".task-dur-wrap, .sb-more-wrap"))) {
       closeCatMenus();
       openTaskEditor(taskRow.dataset.task);
       return;
