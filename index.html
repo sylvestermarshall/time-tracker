@@ -160,8 +160,6 @@
   .chip:active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
 
   /* ---------- day navigation ---------- */
-  .daynav { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; }
-  .daynav .date-label { font-weight: 700; font-size: 1rem; flex: 1; }
   .sb-done-toggle { width: 100%; justify-content: flex-start; margin: 0 0 0.8rem; }
   .sb-daynav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.9rem; }
   .sb-daypick { position: relative; flex: 1; text-align: center; padding: 0.2rem 0; }
@@ -170,8 +168,6 @@
   .sb-day-sub svg { width: 0.95rem; height: 0.95rem; }
   /* the real date input sits invisibly over the label, so tapping the date opens the native calendar */
   .sb-daypick input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; }
-  .date-label .rel { color: var(--ink-faint); font-weight: 500; font-size: 0.85rem; margin-left: 0.35rem; }
-  .daynav input[type="date"] { width: auto; padding: 0.3rem 0.4rem; font-size: 0.8rem; }
 
   .home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem 0.9rem; margin-bottom: 0.9rem; flex-wrap: wrap; }
   .home-head .date-label { font-weight: 700; font-size: 1rem; }
@@ -876,12 +872,7 @@
   </header>
 
   <!-- DAY: full-day view with date navigation -->
-  <div class="daynav" id="daynav" hidden>
-    <button class="iconbtn" id="prevDay" aria-label="Previous day"><i data-lucide="chevron-left"></i></button>
-    <span class="date-label" id="dateLabel"></span>
-    <input type="date" id="datePicker">
-    <button class="iconbtn" id="nextDay" aria-label="Next day"><i data-lucide="chevron-right"></i></button>
-  </div>
+  <div id="daynav" hidden></div>
 
   <!-- GOALS: per-category / per-task daily targets -->
   <div id="goalsPage" hidden>
@@ -2403,12 +2394,23 @@
     renderScheduleBetaPage();
   }
 
+  // the day switcher shared by Home and Overview: ‹ date ›, tap the date for a calendar.
+  // `p` prefixes the element ids (Home "sbDay", Overview "ovDay")
+  function dayNavHtml(dayK, p) {
+    var rel = relLabel(dayK);
+    var nice = keyToDate(dayK).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    return '<div class="sb-daynav">' +
+      '<button type="button" class="iconbtn" id="' + p + 'Prev" aria-label="Previous day"><i data-lucide="chevron-left"></i></button>' +
+      '<div class="sb-daypick">' +
+        '<div class="sb-day-title">' + escapeHtml(nice) + "</div>" +
+        '<div class="sb-day-sub">' + escapeHtml(rel ? rel.charAt(0).toUpperCase() + rel.slice(1) : String(keyToDate(dayK).getFullYear())) + '<i data-lucide="chevron-down"></i></div>' +
+        '<input type="date" id="' + p + 'Picker" value="' + dayK + '" aria-label="Choose a date">' +
+      "</div>" +
+      '<button type="button" class="iconbtn" id="' + p + 'Next" aria-label="Next day"><i data-lucide="chevron-right"></i></button>' +
+    "</div>";
+  }
   function renderHeads() {
-    var rel = relLabel(viewDate);
-    var nice = keyToDate(viewDate).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-    var label = escapeHtml(nice) + (rel ? ' <span class="rel">' + escapeHtml(rel) + "</span>" : "");
-    document.getElementById("dateLabel").innerHTML = label;
-    document.getElementById("datePicker").value = viewDate;
+    document.getElementById("daynav").innerHTML = dayNavHtml(viewDate, "ovDay");
   }
 
   function goalKind(c) { return state.goalKinds[c] === "limit" ? "limit" : "invest"; }
@@ -4047,15 +4049,7 @@
     var hasRoutines = routineList().length > 0;
     var asideCount = asideList().length;
     box.innerHTML =
-      '<div class="sb-daynav">' +
-        '<button type="button" class="iconbtn" id="sbDayPrev" aria-label="Previous day"><i data-lucide="chevron-left"></i></button>' +
-        '<div class="sb-daypick">' +
-          '<div class="sb-day-title">' + escapeHtml(nice) + "</div>" +
-          '<div class="sb-day-sub">' + escapeHtml(rel ? rel.charAt(0).toUpperCase() + rel.slice(1) : String(keyToDate(dayK).getFullYear())) + '<i data-lucide="chevron-down"></i></div>' +
-          '<input type="date" id="sbDayPicker" value="' + dayK + '" aria-label="Choose a date">' +
-        "</div>" +
-        '<button type="button" class="iconbtn" id="sbDayNext" aria-label="Next day"><i data-lucide="chevron-right"></i></button>' +
-      "</div>" +
+      dayNavHtml(dayK, "sbDay") +
       (olderCount ? '<button type="button" class="btn btn-ghost sb-done-toggle" id="sbDoneToggle" aria-expanded="' + scheduleBetaShowDone + '">' +
         '<i data-lucide="' + (scheduleBetaShowDone ? "chevron-up" : "chevron-down") + '"></i>' +
         (scheduleBetaShowDone ? "Hide older completed tasks" : "Show earlier tasks · " + olderCount + " completed") + "</button>" : "") +
@@ -5431,10 +5425,16 @@
     d.setDate(d.getDate() + delta);
     goDated(dateKey(d));
   }
-  document.getElementById("prevDay").addEventListener("click", function () { shiftDay(-1); });
-  document.getElementById("nextDay").addEventListener("click", function () { shiftDay(1); });
-  document.getElementById("datePicker").addEventListener("change", function (ev) {
-    if (ev.target.value) goDated(ev.target.value);
+  var ovDayNav = document.getElementById("daynav");
+  ovDayNav.addEventListener("click", function (ev) {
+    if (ev.target.closest("#ovDayPrev")) { shiftDay(-1); return; }
+    if (ev.target.closest("#ovDayNext")) { shiftDay(1); return; }
+    // desktop browsers only open the calendar from the field's icon; open it from anywhere on the date
+    var pick = ev.target.closest("#ovDayPicker");
+    if (pick && pick.showPicker) { try { pick.showPicker(); } catch (e) {} }
+  });
+  ovDayNav.addEventListener("change", function (ev) {
+    if (ev.target.id === "ovDayPicker" && ev.target.value) goDated(ev.target.value);
   });
   document.getElementById("backHome").addEventListener("click", goHome);
   window.addEventListener("hashchange", applyRoute);
