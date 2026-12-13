@@ -470,10 +470,12 @@
   .arr-row .arr-grip { width: 1.2rem; height: 1.2rem; color: var(--ink-faint); flex: 0 0 auto; }
   .arr-row.dragging { opacity: 0.8; cursor: grabbing; box-shadow: var(--shadow); position: relative; z-index: 2; }
   .wp-sub { font-size: 0.78rem; color: var(--ink-faint); margin-bottom: 0.6rem; }
-  .wp-stats { display: grid; gap: 0.3rem; margin-bottom: 0.6rem; }
-  .wp-stat { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--ink-soft); }
-  .wp-stat b { margin-left: auto; font-family: "JetBrains Mono", monospace; color: var(--ink); }
-  .wp-stat .swatch { width: 1.1rem; }
+  /* Today / Last / Avg side by side: three equal columns, each with the name over its line and the time to the right */
+  .wp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.6rem; }
+  .wp-stat { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; font-size: 0.85rem; color: var(--ink-soft); min-width: 0; }
+  .wp-stat-l { display: grid; gap: 0.35rem; }
+  .wp-stat b { font-family: "JetBrains Mono", monospace; color: var(--ink); font-size: 0.8rem; white-space: nowrap; }
+  .wp-stat .swatch { width: 1.4rem; }
   .wp-svg { width: 100%; height: auto; display: block; }
 
   /* ---------- compare page ---------- */
@@ -2350,8 +2352,7 @@
       '<line x1="' + nowX + '" y1="' + padT + '" x2="' + nowX + '" y2="' + (padT + plotH) + '" stroke="var(--ink-faint)" stroke-dasharray="2,3"/>' +
       paths + xl + "</svg>";
     function stat(color, dash, label, v) {
-      return '<div class="wp-stat"><span class="swatch" style="border-color:' + color + (dash ? ";border-top-style:dashed" : "") + '"></span>' +
-        label + "<b>" + (Math.round(v) > 0 ? fmtMins(Math.round(v)) : "-") + "</b></div>";
+      return '<div class="wp-stat"><span class="wp-stat-l"><span>' + label + '</span><span class="swatch" style="border-color:' + color + (dash ? ";border-top-style:dashed" : "") + '"></span></span><b>' + (Math.round(v) > 0 ? fmtMins(Math.round(v)) : "-") + "</b></div>";
     }
     // nothing done in this category yet today: no chart (earlier days only matter for comparing)
     if (Math.round(tNow) <= 0) return "";
