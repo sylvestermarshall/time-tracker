@@ -6743,6 +6743,18 @@
     ev.preventDefault();
     undoScheduleBeta();
   });
+  // a tap anywhere outside the list (blank space, header, tab bar) or Escape also closes the open ⋯ menu
+  function closeRowMenu() {
+    if (scheduleBetaMenuIdx === -1) return;
+    scheduleBetaMenuIdx = -1;
+    var openMenu = scheduleBetaList.querySelector(".sb-more-menu");
+    if (openMenu) openMenu.remove();
+    var openBtn = scheduleBetaList.querySelector('[data-act="schedulebeta-more"][aria-expanded="true"]');
+    if (openBtn) openBtn.setAttribute("aria-expanded", "false");
+  }
+  // (a tap that re-rendered the list has already detached its target: that was a tap inside the list)
+  document.addEventListener("click", function (ev) { if (ev.target.isConnected && !ev.target.closest("#scheduleBetaList")) closeRowMenu(); });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeRowMenu(); });
   scheduleBetaList.addEventListener("click", function (ev) {
     // the drag handle's own pointerdown/up already drive the reorder; a
     // plain click on it (e.g. a tap with no movement) shouldn't also expand
