@@ -464,7 +464,9 @@
     padding: 0.9rem 1rem; border: 1px solid var(--line-soft);
   }
   .wp-title { font-weight: 700; margin-bottom: 0.1rem; }
-  .wp-card.empty .wp-title { margin-bottom: 0; color: var(--ink-faint); }
+  /* nothing to show: a compact one-line card, not stretched to its neighbour's height */
+  .wp-card.wp-none { align-self: start; padding: 0.55rem 1rem; }
+  .wp-card.wp-none .wp-title { margin: 0; color: var(--ink-faint); }
   .wp-sub { font-size: 0.78rem; color: var(--ink-faint); margin-bottom: 0.6rem; }
   .wp-stats { display: grid; gap: 0.3rem; margin-bottom: 0.6rem; }
   .wp-stat { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--ink-soft); }
@@ -2186,7 +2188,7 @@
             if (state.categories[ci].toLowerCase() === name.toLowerCase()) { CAT = state.categories[ci]; break; }
           }
           var card = workPulseCardHtml(CAT, nowD);
-          return '<div class="wp-card' + (card.indexOf("wp-stats") < 0 ? " empty" : "") + '">' + card + "</div>";
+          return '<div class="wp-card' + (card.indexOf("wp-stats") < 0 ? " wp-none" : "") + '">' + card + "</div>";
         }).join("") + "</div>";
     } finally { rowsCache = null; }
   }
@@ -2254,7 +2256,7 @@
     var clock = pad(nowD.getHours()) + ":" + pad(nowD.getMinutes());
     // nothing logged up to now, today or on any earlier day: just the title
     if (Math.round(tNow) <= 0 && Math.round(yNow) <= 0 && Math.round(aNow) <= 0) {
-      return '<div class="wp-title">' + escapeHtml(CAT) + " so far</div>";
+      return '<div class="wp-title">' + escapeHtml(CAT) + "</div>";
     }
     return '<div class="wp-title">' + escapeHtml(CAT) + ' so far</div>' +
       '<div class="wp-sub">Up to ' + clock + ", same time each day. Days under 1h are skipped.</div>" +
