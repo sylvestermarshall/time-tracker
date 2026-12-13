@@ -2132,8 +2132,12 @@
     Object.keys(post.aside).forEach(function (k) { if (!pre.aside[k]) asideRemove.push(k); });
     var restore = pre.entries.filter(function (e) { return postById[e.id] !== e; });
     var remove = post.entries.filter(function (e) { return !preById[e.id]; }).map(function (e) { return e.id; });
-    if (!Object.keys(days).length && !restore.length && !remove.length && !Object.keys(asideRestore).length && !asideRemove.length) return null;
-    return { days: days, restore: restore, remove: remove, aside: { restore: asideRestore, remove: asideRemove } };
+    // CBT entries removed along with their task come back with it
+    var postCbt = {};
+    (post.cbt || []).forEach(function (e) { postCbt[e.id] = true; });
+    var cbtRestore = (pre.cbt || []).filter(function (e) { return !postCbt[e.id]; });
+    if (!Object.keys(days).length && !cbtRestore.length && !restore.length && !remove.length && !Object.keys(asideRestore).length && !asideRemove.length) return null;
+    return { days: days, cbtRestore: cbtRestore, restore: restore, remove: remove, aside: { restore: asideRestore, remove: asideRemove } };
   }
   function undoScheduleBeta() {
     var step = scheduleBetaUndoStack.pop();
@@ -2164,6 +2168,14 @@
         });
         step.remove.forEach(function (id) { s.deletedIds[id] = now; });
         s.entries = kept;
+        if (step.cbtRestore && step.cbtRestore.length) {
+          s.deletedCbt = Object.assign({}, s.deletedCbt);
+          s.cbtEntries = s.cbtEntries.slice();
+          step.cbtRestore.forEach(function (e) {
+            delete s.deletedCbt[e.id];
+            if (!s.cbtEntries.some(function (c) { return c.id === e.id; })) s.cbtEntries.push(Object.assign({}, e, { updatedAt: now }));
+          });
+        }
         return s;
       });
     } finally { scheduleBetaUndoing = false; }
@@ -2214,11 +2226,11 @@
   }
   function queueMutation(mutateFn) {
     var sbPre = (route === "schedulebeta" && !scheduleBetaUndoing)
-      ? { byDate: state.scheduleBetaByDate, entries: state.entries.slice(), aside: state.aside } : null;
+      ? { byDate: state.scheduleBetaByDate, entries: state.entries.slice(), aside: state.aside, cbt: state.cbtEntries } : null;
     state = mutateFn(state);
     state = normalizeState(state);
     if (sbPre) {
-      var diff = sbUndoDiff(sbPre, { byDate: state.scheduleBetaByDate, entries: state.entries, aside: state.aside });
+      var diff = sbUndoDiff(sbPre, { byDate: state.scheduleBetaByDate, entries: state.entries, aside: state.aside, cbt: state.cbtEntries });
       if (diff) {
         scheduleBetaUndoStack.push(diff);
         if (scheduleBetaUndoStack.length > SB_UNDO_MAX) scheduleBetaUndoStack.shift();
@@ -5892,6 +5904,7 @@
     var dayK = scheduleBetaViewDate;
     var now = new Date().toISOString();
     var removedEntryId = (scheduleBetaRows(state, dayK)[idx] || {}).loggedEntryId || "";
+    var removedCbtId = (scheduleBetaRows(state, dayK)[idx] || {}).cbtEntry || "";
     queueMutation(function (s) {
       var rows = scheduleBetaRows(s, dayK).slice();
       var gap = scheduleLiveDurationMin(rows, idx) || 0;
@@ -5915,6 +5928,12 @@
         s.entries = s.entries.filter(function (e) { return e.id !== removedEntryId; });
         s.deletedIds = Object.assign({}, s.deletedIds);
         s.deletedIds[removedEntryId] = now;
+      }
+      // the CBT entry logged for this task goes with it
+      if (removedCbtId && s.cbtEntries.some(function (e) { return e.id === removedCbtId; })) {
+        s.cbtEntries = s.cbtEntries.filter(function (e) { return e.id !== removedCbtId; });
+        s.deletedCbt = Object.assign({}, s.deletedCbt);
+        s.deletedCbt[removedCbtId] = now;
       }
       syncScheduleBetaLoggedEntries(s, dayK);
       return s;
