@@ -1082,7 +1082,7 @@
   <!-- CHATGPT: copy a report of the Overview to paste into ChatGPT -->
   <div id="chatgptPage" hidden>
     <div class="ov-section-label">Overview</div>
-    <p class="goals-intro">Copies a report of the Overview, the progress bars and the Day comparison charts, ready to paste into ChatGPT. It uses the day shown on Overview: <b id="cgDay"></b>.</p>
+    <p class="goals-intro">Copies a report of the Overview, the progress bars, the Day comparison charts and the full log for the day, ready to paste into ChatGPT. It uses the day shown on Overview: <b id="cgDay"></b>.</p>
     <button type="button" class="btn btn-primary" id="cgCopy">Copy report for ChatGPT</button>
   </div>
 
@@ -3270,7 +3270,7 @@
         "How much time each category took on a day, with your goals alongside.",
         "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
         "<b>Day comparison</b> shows a chart for the categories you pick (tap the ⓘ on a chart for a short explanation) (Work, Upskilling, Venture and Career to start), for the day shown at the top. Only categories with time on that day get a chart. It compares that day with your last logged day and recent average. Each chart compares <b>Today</b> (yellow) with <b>Last logged</b> (the latest earlier day with at least an hour in that category, solid grey) and <b>Average</b> (the average of up to 7 such earlier weekdays, dotted grey), all up to the same time of day. Days with under an hour are skipped, not counted as zero. The ⋯ next to its heading has <b>Arrange</b> and <b>Categories</b>. Arrange: drag the charts up or down to set their order. <b>Categories</b> lets you switch a chart on or off for any category.",
-        "<b>Menu → ChatGPT</b> copies a report of the Overview (the progress bars and the Day comparison charts) to paste into ChatGPT."
+        "<b>Menu → ChatGPT</b> copies a report of the Overview (the progress bars, the Day comparison charts and the full log for the day) to paste into ChatGPT."
       ]) +
       sec("brain", "ABC", [
         "A thought record for tough tasks: <b>A</b> the task, <b>B</b> your thoughts about it, <b>C</b> what happened as a result."
@@ -5542,6 +5542,20 @@
         var f = function (m) { return m > 0 ? fmtMins(m) : "—"; };
         L.push("| " + c.cat + " | " + f(c.p.today) + " | " + f(c.p.last) + (c.p.lastLabel ? " (" + c.p.lastLabel + ")" : "") +
           " | " + f(c.p.avg) + (c.p.n ? " (" + c.p.n + " days)" : "") + " |");
+      });
+    }
+    // the whole log for the day, in order
+    var log = dayEntryRows(dayK);
+    L.push("");
+    L.push("## Full log");
+    if (!log.length) {
+      L.push("Nothing logged this day.");
+    } else {
+      L.push("| Start | End | Duration | Category | Task |");
+      L.push("|---|---|---|---|---|");
+      log.forEach(function (r) {
+        var cell = function (t) { return String(t).replace(/\|/g, "/").replace(/\s+/g, " ").trim() || "—"; };
+        L.push("| " + r.start + " | " + (r.end || "ongoing") + " | " + (r.mins === "" ? "—" : fmtMins(r.mins)) + " | " + cell(r.category) + " | " + cell(r.task) + " |");
       });
     }
     L.push("");
