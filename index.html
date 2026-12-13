@@ -464,8 +464,10 @@
   .ov-pulse-head .ov-section-label { margin: 0; }
   .ov-pulse-head .sb-more-menu { left: auto; right: 0; }
   .wp-nothing { color: var(--ink-faint); font-size: 0.9rem; margin: 0.4rem 0 1rem; }
-  .arr-row { display: flex; align-items: center; gap: 0.5rem; }
+  .arr-row { display: flex; align-items: center; gap: 0.5rem; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
   .arr-row .goal-cat { flex: 1; }
+  .arr-row .arr-grip { width: 1.2rem; height: 1.2rem; color: var(--ink-faint); flex: 0 0 auto; }
+  .arr-row.dragging { opacity: 0.8; cursor: grabbing; box-shadow: var(--shadow); position: relative; z-index: 2; }
   .wp-sub { font-size: 0.78rem; color: var(--ink-faint); margin-bottom: 0.6rem; }
   .wp-stats { display: grid; gap: 0.3rem; margin-bottom: 0.6rem; }
   .wp-stat { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--ink-soft); }
@@ -2435,10 +2437,9 @@
   function renderArrange() {
     document.getElementById("pageTitle").textContent = "Arrange charts";
     var order = pulseOrderList();
-    document.getElementById("arrangeList").innerHTML = order.map(function (n, i) {
+    document.getElementById("arrangeList").innerHTML = order.map(function (n) {
       return '<div class="goal-row arr-row" data-cat="' + escapeHtml(n) + '"><span class="goal-cat"><span class="goal-cat-name">' + escapeHtml(n) + "</span></span>" +
-        '<button type="button" class="iconbtn" data-act="arr-up" aria-label="Move ' + escapeHtml(n) + ' up"' + (i === 0 ? " disabled" : "") + '><i data-lucide="chevron-up"></i></button>' +
-        '<button type="button" class="iconbtn" data-act="arr-down" aria-label="Move ' + escapeHtml(n) + ' down"' + (i === order.length - 1 ? " disabled" : "") + '><i data-lucide="chevron-down"></i></button></div>';
+        '<i data-lucide="grip-vertical" class="arr-grip"></i></div>';
     }).join("");
   }
   function goHome() {
@@ -2818,7 +2819,7 @@
       sec("bar-chart-2", "Overview", [
         "How much time each category took on a day, with your goals alongside.",
         "The <b>Logged / Scheduled</b> switch floating above the tab bar flips the whole report between what you logged and the whole plan. Categories stay in the same places, so you can compare one of them in both views.",
-        "<b>Day comparison</b> shows a chart for Work, Upskilling, Venture and Career, but only for the ones you have spent time on today, comparing today with your last logged day and recent average. The ⋯ next to its heading has <b>Arrange</b> to set the order of the charts.",
+        "<b>Day comparison</b> shows a chart for Work, Upskilling, Venture and Career, but only for the ones you have spent time on today, comparing today with your last logged day and recent average. The ⋯ next to its heading has <b>Arrange</b>: drag the charts up or down to set their order.",
         "<b>Copy report</b> and <b>Download CSV</b> export the day."
       ]) +
       sec("brain", "ABC", [
@@ -5500,16 +5501,35 @@
   ovDayNav.addEventListener("change", function (ev) {
     if (ev.target.id === "ovDayPicker" && ev.target.value) goDated(ev.target.value);
   });
-  document.getElementById("arrangeList").addEventListener("click", function (ev) {
-    var btn = ev.target.closest("[data-act]");
-    if (!btn || btn.disabled) return;
-    var order = pulseOrderList(), cat = btn.closest(".arr-row").dataset.cat, i = order.indexOf(cat);
-    var j = btn.dataset.act === "arr-up" ? i - 1 : i + 1;
-    if (i < 0 || j < 0 || j >= order.length) return;
-    order.splice(i, 1);
-    order.splice(j, 0, cat);
-    savePulseOrder(order);
-  });
+  // drag a chart up or down to set its place; the order is saved when you let go
+  (function () {
+    var list = document.getElementById("arrangeList"), drag = null;
+    list.addEventListener("pointerdown", function (ev) {
+      var row = ev.target.closest(".arr-row");
+      if (!row || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+      drag = { row: row, id: ev.pointerId };
+      row.classList.add("dragging");
+      try { row.setPointerCapture(ev.pointerId); } catch (e) {}
+    });
+    list.addEventListener("pointermove", function (ev) {
+      if (!drag || ev.pointerId !== drag.id) return;
+      ev.preventDefault();
+      var over = document.elementFromPoint(ev.clientX, ev.clientY);
+      over = over && over.closest(".arr-row");
+      if (!over || over === drag.row || over.parentNode !== list) return;
+      var rect = over.getBoundingClientRect();
+      list.insertBefore(drag.row, ev.clientY < rect.top + rect.height / 2 ? over : over.nextSibling);
+    });
+    var end = function (ev) {
+      if (!drag || ev.pointerId !== drag.id) return;
+      drag.row.classList.remove("dragging");
+      drag = null;
+      var order = [].map.call(list.querySelectorAll(".arr-row"), function (r) { return r.dataset.cat; });
+      if (order.join("|") !== pulseOrderList().join("|")) savePulseOrder(order);
+    };
+    list.addEventListener("pointerup", end);
+    list.addEventListener("pointercancel", end);
+  })();
   document.getElementById("backHome").addEventListener("click", goHome);
   window.addEventListener("hashchange", applyRoute);
 
