@@ -2333,6 +2333,8 @@
     var dated = isOverview;
     var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isAbc || isScheduleBeta || isHelp || isData || isRoutines || isSettings;
     document.getElementById("backHome").hidden = isScheduleBeta;
+    // Overview has no title or back button: the tab bar is the way around
+    document.querySelector("header.top .header-row").hidden = isOverview;
     document.getElementById("daynav").hidden = !dated;
     document.getElementById("goalsPage").hidden = !isGoals;
     document.getElementById("overviewPage").hidden = !isOverview;
@@ -2407,8 +2409,6 @@
     var label = escapeHtml(nice) + (rel ? ' <span class="rel">' + escapeHtml(rel) + "</span>" : "");
     document.getElementById("dateLabel").innerHTML = label;
     document.getElementById("datePicker").value = viewDate;
-    document.getElementById("pageTitle").textContent =
-      route === "overview" ? "Overview" : "Time Tracker";
   }
 
   function goalKind(c) { return state.goalKinds[c] === "limit" ? "limit" : "invest"; }
