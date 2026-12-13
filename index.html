@@ -627,15 +627,18 @@
   .cbt-date { margin: 1.3rem 0 0.4rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
   .cbt-tools { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.4rem; }
   .cbt-tools select { flex: 1; max-width: 22rem; font: inherit; font-size: 0.9rem; background: var(--field); color: var(--ink); border: 1px solid var(--field); border-radius: var(--radius-control); padding: 0.5rem 0.7rem; }
-  .cbt-card { border-bottom: 1px solid var(--line); padding: 0.75rem 0.1rem; cursor: pointer; }
-  .cbt-card-top { display: flex; align-items: baseline; gap: 0.7rem; }
+  .cbt-card { border-bottom: 1px solid var(--line); padding: 1.35rem 0.1rem; }
+  .cbt-card:first-of-type { padding-top: 0.6rem; }
+  .cbt-card-top { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.8rem; }
   .cbt-time { font-family: "JetBrains Mono", monospace; font-size: 0.82rem; color: var(--ink-faint); flex: 0 0 auto; }
+  .cbt-card .cbt-time { font-size: 0.75rem; }
   .cbt-sit { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-  .cbt-feel { color: var(--ink-soft); font-size: 0.85rem; margin: 0.2rem 0 0 3.5rem; }
-  .cbt-more { display: none; margin: 0.6rem 0 0 3.5rem; font-size: 0.9rem; }
-  .cbt-card.open .cbt-more { display: block; }
-  .cbt-more b { display: block; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); margin-top: 0.5rem; }
-  .cbt-more .cbt-acts { display: flex; gap: 0.5rem; margin-top: 0.7rem; }
+  .cbt-card .sb-more-wrap { position: relative; flex: 0 0 auto; margin: -0.3rem -0.4rem -0.3rem 0; }
+  .cbt-fld + .cbt-fld { margin-top: 0.85rem; }
+  .cbt-lbl { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 0.3rem; }
+  .cbt-ans { font-size: 0.92rem; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+  .cbt-card > :last-child { margin-bottom: 0; }
+  .cbt-card-top:last-child { margin-bottom: 0; }
   .cbt-table { display: none; width: 100%; border-collapse: collapse; }
   .cbt-table th { text-align: left; font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--line); }
   .cbt-table td { vertical-align: top; padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; font-size: 0.92rem; }
@@ -5008,12 +5011,10 @@
       html += '<div class="cbt-date">' + escapeHtml(nice) + "</div>";
       // phones: compact expandable cards
       html += byDay[k].map(function (e) {
-        return '<div class="cbt-card' + (cbtOpen[e.id] ? " open" : "") + '" data-id="' + e.id + '">' +
-          '<div class="cbt-card-top"><span class="cbt-time">' + cbtTimeStr(e.at) + '</span><span class="cbt-sit">' + (e.situation ? escapeHtml(e.situation) : dash) + "</span></div>" +
-          (e.feelings.length ? '<div class="cbt-feel">' + escapeHtml(e.feelings.join(", ")) + "</div>" : "") +
-          '<div class="cbt-more"><b>Thought</b>' + (e.thought ? escapeHtml(e.thought) : dash) + "<b>What I did</b>" + (e.did ? escapeHtml(e.did) : dash) +
-            '<div class="cbt-acts"><button type="button" class="btn btn-ghost btn-small" data-act="cbt-edit" data-id="' + e.id + '">Edit</button>' +
-            '<button type="button" class="btn btn-ghost btn-small" data-act="cbt-del" data-id="' + e.id + '">Delete</button></div></div></div>';
+        var fld = function (label, val) { return val ? '<div class="cbt-fld"><div class="cbt-lbl">' + label + '</div><div class="cbt-ans">' + escapeHtml(val) + "</div></div>" : ""; };
+        return '<div class="cbt-card" data-id="' + e.id + '">' +
+          '<div class="cbt-card-top"><span class="cbt-sit">' + (e.situation ? escapeHtml(e.situation) : dash) + '</span><span class="cbt-time">' + cbtTimeStr(e.at) + "</span>" + menu(e.id) + "</div>" +
+          fld("Thought", e.thought) + fld("Feelings", e.feelings.join(", ")) + fld("What I did", e.did) + "</div>";
       }).join("");
       // wider screens: a four-column table
       html += '<table class="cbt-table"><thead><tr><th style="width:22%">Situation</th><th style="width:30%">Thought</th><th style="width:18%">Feelings</th><th>What I did</th><th style="width:2.6rem"></th></tr></thead><tbody>' +
@@ -5067,8 +5068,6 @@
         return;
       }
     }
-    var card = ev.target.closest(".cbt-card");
-    if (card) { card.classList.toggle("open"); cbtOpen[card.dataset.id] = card.classList.contains("open"); }
   });
   cbtBody.addEventListener("keydown", function (ev) {
     if (ev.key === "Enter" && ev.target.classList.contains("cbt-trig-in") && !ev.defaultPrevented) {
