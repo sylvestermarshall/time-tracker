@@ -4895,7 +4895,7 @@
       var v = q(".cbt-sitval");
       v.textContent = d.situation || "Select a situation";
       v.classList.toggle("empty", !d.situation);
-      saveBtn.disabled = !(d.situation && d.thought && d.feelings.length && d.did); // all four are required
+      saveBtn.disabled = !(d.situation && d.thought && d.feelings.length); // What I did can be filled in later
     }
     function setSitOpen(on) { if (general) on = true; sitPanel.hidden = !on; sitBtn.setAttribute("aria-expanded", on ? "true" : "false"); if (on) syncSit(); }
     function pickSituation(name) {
@@ -4964,8 +4964,7 @@
         // Enter with something still missing: take the user to it (the keyboard opens only for a text field)
         if (!d.situation) { setSitOpen(true); sitBtn.scrollIntoView({ block: "center", behavior: "smooth" }); }
         else if (!d.thought) thoughtEl.focus();
-        else if (!d.feelings.length) feelBox.scrollIntoView({ block: "center", behavior: "smooth" });
-        else didEl.focus();
+        else feelBox.scrollIntoView({ block: "center", behavior: "smooth" });
         return;
       }
       var entry = { id: editing ? editing.id : uid(), at: editing ? editing.at : new Date().toISOString(),
