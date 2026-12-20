@@ -650,6 +650,21 @@
   .cbt-table td.cbt-t-sit .cbt-time { display: block; margin-bottom: 0.15rem; }
   .cbt-table .sb-more-wrap { position: relative; }
   @media (min-width: 760px) { .cbt-table { display: table; } .cbt-card { display: none; } }
+  .dy-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: 0 0 auto; border: 2px solid var(--ink-faint); box-sizing: border-box; }
+  .dy-dot.glad { background: var(--good); border-color: var(--good); }
+  .dy-dot.neutral { background: var(--ink-faint); }
+  .dy-dot.regret { background: var(--danger); border-color: var(--danger); }
+  .dy-entry { border-bottom: 1px solid var(--line); padding: 0.85rem 0.1rem; cursor: pointer; }
+  .dy-top { display: flex; align-items: center; gap: 0.6rem; }
+  .dy-text { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .dy-entry .sb-more-wrap { position: relative; flex: 0 0 auto; margin: -0.3rem -0.4rem -0.3rem 0; }
+  .dy-note { margin: 0.35rem 0 0 1.3rem; font-size: 0.9rem; line-height: 1.45; color: var(--ink-soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dy-sum { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; align-items: center; padding: 0.5rem 0.1rem 0; font-size: 0.9rem; }
+  .dy-sum span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .dy-field { position: relative; }
+  .dy-rates { display: flex; gap: 0.5rem; }
+  .dy-rate { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; font: inherit; font-size: 0.9rem; font-weight: 600; padding: 0.6rem 0.4rem; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--field); color: var(--ink); cursor: pointer; }
+  .dy-rate.active { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
   .cbt-trig { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); position: relative; }
   .cbt-trig-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
   .cbt-trig-chips .chip { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -1145,6 +1160,12 @@
     <div id="cbtBody"></div>
   </div>
 
+  <!-- DIARY: what I did or decided, and whether I'm glad -->
+  <div id="diaryPage" hidden>
+    <button type="button" class="sb-fab" id="diaryFab"><i data-lucide="plus"></i><span>New entry</span></button>
+    <div id="diaryBody"></div>
+  </div>
+
   <div id="trendPage" hidden>
     <div id="trendBody"></div>
   </div>
@@ -1187,7 +1208,7 @@
   <div class="side-only side-label">Workspace</div>
   <button type="button" class="tab-btn" data-tab="home"><i data-lucide="house"></i><span>Home</span></button>
   <button type="button" class="tab-btn" data-tab="overview"><i data-lucide="bar-chart-2"></i><span>Overview</span></button>
-  <button type="button" class="tab-btn" data-tab="abc"><i data-lucide="brain"></i><span>ABC</span></button>
+  <button type="button" class="tab-btn" data-tab="diary"><i data-lucide="notebook-pen"></i><span>Diary</span></button>
   <button type="button" class="tab-btn" data-tab="menu"><i data-lucide="menu"></i><span>Menu</span></button>
   <!-- desktop only: each button presses its twin on the Home page -->
   <div class="side-only" id="sideActions">
@@ -1554,6 +1575,7 @@
       deletedTaskDefaultDur: {}, taskDefaultDurRevivals: {},
       abcNotes: [], deletedAbc: {},
       cbtEntries: [], deletedCbt: {},
+      diary: [], deletedDiary: {},
       scheduleBetaByDate: normalizeScheduleBetaByDate({}, null)
     };
   }
@@ -1734,6 +1756,7 @@
     var taskDefaultDurRevivals = parseTimestamps(raw.taskDefaultDurRevivals, false);
     var deletedAbc = parseTimestamps(raw.deletedAbc, true);
     var deletedCbt = parseTimestamps(raw.deletedCbt, true);
+    var deletedDiary = parseTimestamps(raw.deletedDiary, true);
 
     function categoryAllowed(name) { return tombstoneAllowed(deletedCategories, categoryRevivals, name); }
     function taskCatalogAllowed(task) { return tombstoneAllowed(deletedTaskCatalog, taskCatalogRevivals, task); }
@@ -1797,6 +1820,19 @@
       };
     }).filter(function (n) { return !deletedCbt[n.id] || new Date(n.updatedAt) > new Date(deletedCbt[n.id]); });
     cbtEntries.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+    // Diary: something done or decided, whether it was worth it, and a note
+    var diary = (Array.isArray(raw.diary) ? raw.diary : []).filter(function (n) { return n && typeof n === "object"; }).map(function (n) {
+      var at = n.at && !isNaN(new Date(n.at)) ? new Date(n.at).toISOString() : new Date().toISOString();
+      return {
+        id: n.id || uid(),
+        at: at,
+        text: typeof n.text === "string" ? n.text.trim() : "",
+        rating: n.rating === "glad" || n.rating === "neutral" || n.rating === "regret" ? n.rating : "",
+        note: typeof n.note === "string" ? n.note.trim() : "",
+        updatedAt: n.updatedAt && !isNaN(new Date(n.updatedAt)) ? new Date(n.updatedAt).toISOString() : at
+      };
+    }).filter(function (n) { return !deletedDiary[n.id] || new Date(n.updatedAt) > new Date(deletedDiary[n.id]); });
+    diary.sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
 
     var catSet = {};
     var rawCats = Array.isArray(raw.categories) ? raw.categories : (Array.isArray(raw.types) ? raw.types : []);
@@ -1916,7 +1952,7 @@
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
       deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt, colorGroups: colorGroups, deletedColorGroups: deletedColorGroups,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
-      abcNotes: abcNotes, deletedAbc: deletedAbc, cbtEntries: cbtEntries, deletedCbt: deletedCbt,
+      abcNotes: abcNotes, deletedAbc: deletedAbc, cbtEntries: cbtEntries, deletedCbt: deletedCbt, diary: diary, deletedDiary: deletedDiary,
       scheduleBetaByDate: normalizeScheduleBetaByDate(raw.scheduleBetaByDate, raw.scheduleBeta)
     };
   }
@@ -1962,6 +1998,13 @@
       if (!cur || new Date(n.updatedAt || n.at) > new Date(cur.updatedAt || cur.at)) cbtById[n.id] = n;
     });
     var cbtEntries = Object.keys(cbtById).map(function (k) { return cbtById[k]; });
+    var deletedDiary = mergeTimestamps(a.deletedDiary, b.deletedDiary);
+    var diaryById = {};
+    (a.diary || []).concat(b.diary || []).forEach(function (n) {
+      var cur = diaryById[n.id];
+      if (!cur || new Date(n.updatedAt || n.at) > new Date(cur.updatedAt || cur.at)) diaryById[n.id] = n;
+    });
+    var diary = Object.keys(diaryById).map(function (k) { return diaryById[k]; });
 
     var byId = {};
     (a.entries || []).concat(b.entries || []).forEach(function (e) {
@@ -2027,7 +2070,7 @@
       deletedGoalKinds: deletedGoalKinds, goalKindRevivals: goalKindRevivals,
       deletedCatGroups: deletedCatGroups, catGroupRevivals: catGroupRevivals, catGroupUpdatedAt: catGroupUpdatedAt, colorGroups: colorGroupsMerged, deletedColorGroups: deletedColorGroups,
       deletedTaskDefaultDur: deletedTaskDefaultDur, taskDefaultDurRevivals: taskDefaultDurRevivals,
-      abcNotes: abcNotes, deletedAbc: deletedAbc, cbtEntries: cbtEntries, deletedCbt: deletedCbt,
+      abcNotes: abcNotes, deletedAbc: deletedAbc, cbtEntries: cbtEntries, deletedCbt: deletedCbt, diary: diary, deletedDiary: deletedDiary,
       routines: routines,
       scheduleBetaByDate: mergeScheduleBetaByDate(a.scheduleBetaByDate, b.scheduleBetaByDate)
     });
@@ -2707,6 +2750,8 @@
       route = "cbt";
     } else if (h === "trend") {
       route = "trend";
+    } else if (h === "diary") {
+      route = "diary";
     } else if (h === "abc") {
       route = "abc";
     } else if (h === "schedule") {
@@ -2747,10 +2792,11 @@
     var isTrend = route === "trend";
     var isCbt = route === "cbt";
     var isAbc = route === "abc";
+    var isDiary = route === "diary";
     var isScheduleBeta = route === "schedulebeta";
     var dated = isOverview;
-    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isCbt || isAbc || isScheduleBeta || isHelp || isRoutines || isSettings || isArrange || isPulseCats || isChatgpt;
-    document.getElementById("backHome").hidden = isScheduleBeta || isMenu;
+    var otherPage = isGoals || isOverview || isCategories || isMenu || isCompare || isCompareDetail || isTrend || isCbt || isAbc || isScheduleBeta || isHelp || isRoutines || isSettings || isArrange || isPulseCats || isChatgpt || isDiary;
+    document.getElementById("backHome").hidden = isScheduleBeta || isMenu || isDiary;
     // Overview has no title or back button: the tab bar is the way around
     document.querySelector("header.top .header-row").hidden = isOverview;
     document.getElementById("daynav").hidden = !dated;
@@ -2777,6 +2823,7 @@
     document.getElementById("trendPage").hidden = !isTrend;
     document.getElementById("cbtPage").hidden = !isCbt;
     document.getElementById("abcPage").hidden = !isAbc;
+    document.getElementById("diaryPage").hidden = !isDiary;
     document.getElementById("scheduleBetaPage").hidden = !isScheduleBeta;
     document.getElementById("comparePage").hidden = !isCompare;
     document.getElementById("compareDetailPage").hidden = !isCompareDetail;
@@ -2800,6 +2847,7 @@
   function goToRoutines() { location.hash = "#routines"; }
   function goToTrend() { location.hash = "#trend"; }
   function goToAbc() { location.hash = "#abc"; }
+  function goToDiary() { location.hash = "#diary"; }
   function goToScheduleBeta() { location.hash = "#schedulebeta"; }
   function goToCompare() { location.hash = "#compare"; }
   function goToCompareDetail(cat) { compareDetailCat = cat; location.hash = "#comparedetail"; }
@@ -2816,7 +2864,7 @@
     // Arrange belongs to Overview
     if (route === "arrange" || route === "pulsecats") { goToOverview(viewDate); return; }
     if (route === "category") { goToCategories(); return; }
-    if (route === "cbt") { goToMenu(); return; }
+    if (route === "cbt" || route === "abc") { goToMenu(); return; }
     if (route === "colorgroups") { location.hash = cgReturn || "#categories"; cgReturn = "#categories"; return; }
     // the detail page's back-chevron returns to Compare, not all the way
     // home — it's a drill-down from there, not its own top-level page
@@ -2861,6 +2909,7 @@
     if (route === "trend") { renderTrend(); return; }
     if (route === "cbt") { renderCbtPage(); return; }
     if (route === "abc") { renderAbcPage(); return; }
+    if (route === "diary") { renderDiaryPage(); return; }
     if (route === "schedulebeta") { renderScheduleBetaPage(); return; }
     if (route === "compare") { renderCompare(); return; }
     if (route === "compareDetail") { renderCompareDetailPage(); return; }
@@ -3197,7 +3246,8 @@
       { act: "menu-compare", icon: "git-compare", label: "Compare days", go: goToCompare },
       { act: "menu-trend", icon: "trending-up", label: "Category trends", go: goToTrend },
       { act: "menu-chatgpt", icon: "message-square", label: "ChatGPT reports", go: goToChatgpt },
-      { act: "menu-cbt", icon: "clipboard-list", label: "CBT journal", go: goToCbt }
+      { act: "menu-cbt", icon: "clipboard-list", label: "CBT journal", go: goToCbt },
+      { act: "menu-abc", icon: "brain", label: "ABC", go: goToAbc }
     ],
     [
       { act: "menu-settings", icon: "settings", label: "Settings", go: goToSettings },
@@ -3293,7 +3343,12 @@
         "<b>Day comparison</b> shows a chart for the categories you pick (tap the ⓘ on a chart for a short explanation) (Work, Upskilling, Venture and Career to start), for the day shown at the top. Only categories with time on that day get a chart. It compares that day with your last logged day and recent average. Each chart compares <b>Today</b> (yellow) with <b>Last logged</b> (the latest earlier day with at least an hour in that category, solid grey) and <b>Average</b> (the average of up to 7 such earlier weekdays, dotted grey), all up to the same time of day. Days with under an hour are skipped, not counted as zero. The ⋯ next to its heading has <b>Arrange</b> and <b>Categories</b>. Arrange: drag the charts up or down to set their order. <b>Categories</b> lets you switch a chart on or off for any category.",
         "<b>Menu → ChatGPT</b> copies a report of the Overview (the progress bars, the Day comparison charts and the full log for the day) to paste into ChatGPT."
       ]) +
+      sec("notebook-pen", "Diary", [
+        "Note something you did or decided, then whether you are <b>Glad</b> (green), <b>Neutral</b> (grey) or <b>Regret</b> it (red). Only the first line is required; a hollow dot means not rated yet. Tap an entry to rate or edit it.",
+        "Past entries and your tasks are suggested as you type. Pick one in the list at the top to see how often it left you glad or not."
+      ]) +
       sec("brain", "ABC", [
+        "Open it from <b>Menu → ABC</b>.",
         "A thought record for tough tasks: <b>A</b> the task, <b>B</b> your thoughts about it, <b>C</b> what happened as a result."
       ]) +
       sec("menu", "Menu", [
@@ -5156,6 +5211,157 @@
   }
   document.getElementById("cbtFab").addEventListener("click", function () { openCbtForm({}); });
 
+  // ---------- Diary ----------
+  var DIARY_RATINGS = [["glad", "Glad"], ["neutral", "Neutral"], ["regret", "Regret"]];
+  var diaryFilter = "";
+  var diaryBody = document.getElementById("diaryBody");
+  // past diary wording and task names, for the autofill. Typing something new here
+  // never creates a task: it is only offered again because an entry uses it.
+  function diaryMatches(query) {
+    var q = (query || "").trim().toLowerCase();
+    if (!q) return [];
+    var seen = {}, out = [];
+    var take = function (name) {
+      var k = name.toLowerCase();
+      if (!name || seen[k] || k === q || k.indexOf(q) < 0) return;
+      seen[k] = true; out.push(name);
+    };
+    state.diary.slice().reverse().forEach(function (e) { take(e.text); });
+    taskMatches(query).forEach(take);
+    out.sort(function (a, b) { return (b.toLowerCase().indexOf(q) === 0) - (a.toLowerCase().indexOf(q) === 0); });
+    return out.slice(0, 8);
+  }
+  function renderDiaryPage() {
+    document.getElementById("pageTitle").textContent = "Diary";
+    var all = state.diary.slice().sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+    var texts = {};
+    all.forEach(function (e) { if (!texts[e.text.toLowerCase()]) texts[e.text.toLowerCase()] = e.text; });
+    var names = Object.keys(texts).map(function (k) { return texts[k]; }).sort(function (a, b) { return a.localeCompare(b); });
+    if (diaryFilter) diaryFilter = texts[diaryFilter.toLowerCase()] || "";
+    var list = diaryFilter ? all.filter(function (e) { return e.text.toLowerCase() === diaryFilter.toLowerCase(); }) : all;
+    var html = all.length ? '<div class="cbt-tools"><select id="diaryFilter" aria-label="Filter entries"><option value="">All entries</option>' +
+      names.map(function (n) { return '<option value="' + escapeHtml(n) + '"' + (n === diaryFilter ? " selected" : "") + ">" + escapeHtml(n) + "</option>"; }).join("") + "</select></div>" : "";
+    if (diaryFilter) {
+      html += '<div class="dy-sum"><b>' + list.length + (list.length === 1 ? " time" : " times") + "</b>" + DIARY_RATINGS.concat([["", "not rated"]]).map(function (r) {
+        var n = list.filter(function (e) { return e.rating === r[0]; }).length;
+        return n ? '<span><i class="dy-dot ' + r[0] + '"></i>' + n + " " + r[1].toLowerCase() + "</span>" : "";
+      }).join("") + "</div>";
+    }
+    if (!all.length) html += '<p class="goals-empty">Nothing here yet. Tap New entry to note something you did or decided, and whether you are glad.</p>';
+    var day = "";
+    list.forEach(function (e) {
+      var k = dateKey(new Date(e.at));
+      if (k !== day) {
+        day = k;
+        html += '<div class="cbt-date">' + escapeHtml(keyToDate(k).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })) + "</div>";
+      }
+      var label = DIARY_RATINGS.filter(function (r) { return r[0] === e.rating; }).map(function (r) { return r[1]; })[0] || "Not rated";
+      html += '<div class="dy-entry" data-id="' + e.id + '"><div class="dy-top"><i class="dy-dot ' + e.rating + '" role="img" aria-label="' + label + '" title="' + label + '"></i>' +
+        '<span class="dy-text">' + escapeHtml(e.text) + '</span><span class="cbt-time">' + cbtTimeStr(e.at) + "</span>" +
+        '<div class="sb-more-wrap"><button type="button" class="dots-btn" aria-label="Entry options" aria-haspopup="menu" aria-expanded="false"><i data-lucide="more-horizontal"></i></button>' +
+        '<div class="sb-more-menu cat-menu" role="menu" hidden><button type="button" role="menuitem" class="sb-more-item" data-act="dy-edit">Edit</button>' +
+        '<button type="button" role="menuitem" class="sb-more-item danger" data-act="dy-del">Delete</button></div></div></div>' +
+        (e.note ? '<div class="dy-note">' + escapeHtml(e.note) + "</div>" : "") + "</div>";
+    });
+    diaryBody.innerHTML = html;
+  }
+  function saveDiaryEntry(entry) {
+    var iso = new Date().toISOString();
+    queueMutation(function (s) {
+      s.diary = s.diary.filter(function (e) { return e.id !== entry.id; }).concat([Object.assign({}, entry, { updatedAt: iso })]);
+      return s;
+    });
+  }
+  function deleteDiaryEntry(id) {
+    var iso = new Date().toISOString();
+    queueMutation(function (s) {
+      s.diary = s.diary.filter(function (e) { return e.id !== id; });
+      s.deletedDiary = Object.assign({}, s.deletedDiary); s.deletedDiary[id] = iso;
+      return s;
+    });
+  }
+  function openDiaryForm(editing) {
+    if (sbQuickEl) return;
+    var rating = editing ? editing.rating : "";
+    var el = document.createElement("div");
+    el.className = "sb-sheet-wrap sbq-wrap";
+    el.innerHTML = '<div class="sb-sheet-backdrop"></div><div class="sb-sheet cbt-sheet">' +
+      '<div class="sb-sheet-head"><div class="sb-sheet-title">' + (editing ? "Edit entry" : "New entry") + "</div>" +
+      '<button type="button" class="iconbtn cbt-close" aria-label="Close"><i data-lucide="x"></i></button></div>' +
+      '<div class="field dy-field"><label class="lbl">What did you do or decide?</label><input type="text" class="dy-what" autocomplete="off" enterkeyhint="done">' +
+      '<div class="ac-list dy-ac" hidden></div></div>' +
+      '<div class="field"><label class="lbl">Glad you did it?</label><div class="dy-rates">' + DIARY_RATINGS.map(function (r) {
+        return '<button type="button" class="dy-rate" data-rate="' + r[0] + '"><i class="dy-dot ' + r[0] + '"></i>' + r[1] + "</button>";
+      }).join("") + "</div></div>" +
+      '<div class="field"><label class="lbl">How do you feel about it?</label><textarea class="dy-why" rows="2" placeholder="Optional"></textarea></div>' +
+      '<div class="form-actions"><button type="button" class="btn btn-primary dy-save">Save entry</button></div></div>';
+    document.body.appendChild(el);
+    sbQuickEl = el;
+    syncSheetHistory(true);
+    var what = el.querySelector(".dy-what"), why = el.querySelector(".dy-why"), ac = el.querySelector(".dy-ac"), saveBtn = el.querySelector(".dy-save");
+    what.value = editing ? editing.text : "";
+    why.value = editing ? editing.note : "";
+    var grow = function () { why.style.height = "auto"; why.style.height = why.scrollHeight + 2 + "px"; };
+    var sync = function () {
+      saveBtn.disabled = !what.value.trim();
+      el.querySelectorAll(".dy-rate").forEach(function (b) {
+        var on = b.dataset.rate === rating;
+        b.classList.toggle("active", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    };
+    var suggest = function () {
+      var m = diaryMatches(what.value);
+      ac.innerHTML = m.map(function (n) { return '<div class="ac-item" data-name="' + escapeHtml(n) + '">' + escapeHtml(n) + "</div>"; }).join("");
+      ac.hidden = !m.length;
+    };
+    var save = function () {
+      if (saveBtn.disabled) { what.focus(); return; }
+      var entry = { id: editing ? editing.id : uid(), at: editing ? editing.at : new Date().toISOString(),
+        text: what.value.trim().replace(/\s+/g, " "), rating: rating, note: why.value.trim() };
+      closeQuickAdd();
+      saveDiaryEntry(entry);
+    };
+    what.addEventListener("input", function () { suggest(); sync(); });
+    what.addEventListener("blur", function () { setTimeout(function () { ac.hidden = true; }, 120); });
+    what.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); ac.hidden = true; what.blur(); } });
+    why.addEventListener("input", grow);
+    ac.addEventListener("mousedown", function (ev) {
+      var item = ev.target.closest(".ac-item");
+      if (!item) return;
+      ev.preventDefault();
+      what.value = item.dataset.name; ac.hidden = true; what.blur(); sync();
+    });
+    el.addEventListener("click", function (ev) {
+      if (ev.target.closest(".cbt-close") || ev.target.classList.contains("sb-sheet-backdrop")) { closeQuickAdd(); return; }
+      var r = ev.target.closest(".dy-rate");
+      if (r) { rating = rating === r.dataset.rate ? "" : r.dataset.rate; sync(); return; }
+      if (ev.target.closest(".dy-save")) save();
+    });
+    el.addEventListener("keydown", function (ev) { if (ev.key === "Escape") closeQuickAdd(); });
+    sync(); grow();
+    if (window.lucide) lucide.createIcons();
+    if (!editing) what.focus({ preventScroll: true });
+  }
+  diaryBody.addEventListener("change", function (ev) {
+    if (ev.target.id === "diaryFilter") { diaryFilter = ev.target.value; renderDiaryPage(); if (window.lucide) lucide.createIcons(); }
+  });
+  diaryBody.addEventListener("click", function (ev) {
+    var dots = ev.target.closest(".dots-btn");
+    if (dots) { toggleCatMenu(dots); return; }
+    var card = ev.target.closest(".dy-entry");
+    if (!card) return;
+    var act = ev.target.closest("[data-act]");
+    if (!act && ev.target.closest(".sb-more-wrap")) return;
+    var id = card.dataset.id;
+    closeCatMenus();
+    if (act && act.dataset.act === "dy-del") {
+      confirmDialog("Delete this entry?", "It will be removed from your diary.", "Delete", function () { deleteDiaryEntry(id); });
+      return;
+    }
+    openDiaryForm(state.diary.filter(function (e) { return e.id === id; })[0]);
+  });
+  document.getElementById("diaryFab").addEventListener("click", function () { openDiaryForm(null); });
+
   // swipe up on the floating button (a plain tap still does what it always did)
   var sbFabSwipe = null, sbFabClickTimer = null;
   document.addEventListener("touchstart", function (ev) {
@@ -6676,7 +6882,7 @@
 
   // ---------- bottom tab bar ----------
   var TAB_ACTIONS = {
-    home: goHome, overview: goToOverview, abc: goToAbc, menu: goToMenu
+    home: goHome, overview: goToOverview, diary: goToDiary, menu: goToMenu
   };
   document.getElementById("tabbar").addEventListener("click", function (ev) {
     var side = ev.target.closest(".side-btn");
@@ -7327,7 +7533,7 @@
     document.getElementById("sideActions").hidden = route !== "schedulebeta";
     // Goals/Tasks/Categories/Compare/Chips/Trend/Day have no tab of their own —
     // they're reached through Menu, so anything else falls back to highlighting it.
-    var activeTab = route === "schedulebeta" ? "home" : route === "overview" || route === "arrange" || route === "pulsecats" ? "overview" : route === "abc" ? route : "menu";
+    var activeTab = route === "schedulebeta" ? "home" : route === "overview" || route === "arrange" || route === "pulsecats" ? "overview" : route === "diary" ? route : "menu";
     document.querySelectorAll("#tabbar .tab-btn").forEach(function (btn) {
       btn.classList.toggle("active", btn.dataset.tab === activeTab);
     });
